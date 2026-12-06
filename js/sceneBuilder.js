@@ -74,7 +74,6 @@ function createFactoryFloorTexture(renderer) {
   drawZone(-7.8, -12.3, 13.6, 6.6, 'rgba(99, 102, 241, 0.07)', '#818cf8', 'RECEBIMENTO & METROLOGIA (B2)', 1.35);
   drawZone(6.2, -12.3, 13.6, 6.6, 'rgba(34, 197, 94, 0.07)', '#4ade80', 'ALMOXARIFADO & SUPERMERCADO (B4)', 1.35);
 
-  // Tapete demarcado em frente à Central de EPIs NR-6
   ctx.fillStyle = 'rgba(14, 165, 233, 0.24)';
   ctx.fillRect(wx(-19.7), wz(-10.35), 2.5 * pxX, 2.3 * pxZ);
   ctx.strokeStyle = '#38bdf8';
@@ -986,8 +985,12 @@ export function buildAvatar(scene, cfg) {
   const uniformMat = new THREE.MeshStandardMaterial({ color: 0x172554, roughness: 0.72 });
   const pantsMat = new THREE.MeshStandardMaterial({ color: 0x0f1b42, roughness: 0.78 });
   const bootMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.45 });
-  const vestMat = new THREE.MeshStandardMaterial({ color: 0xa3e635, emissive: 0x365314, emissiveIntensity: 0.14, roughness: 0.68 });
-  const reflMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0x94a3b8, emissiveIntensity: 0.35, roughness: 0.25, metalness: 0.45 });
+  const vestMat = new THREE.MeshStandardMaterial({
+    color: 0xa3e635, emissive: 0x365314, emissiveIntensity: 0.14, roughness: 0.68, side: THREE.DoubleSide
+  });
+  const reflMat = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0, emissive: 0x94a3b8, emissiveIntensity: 0.35, roughness: 0.25, metalness: 0.45, side: THREE.DoubleSide
+  });
   const helmetMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.24, metalness: 0.12 });
 
   const procedural = new THREE.Group();
@@ -1035,104 +1038,140 @@ export function buildAvatar(scene, cfg) {
   const rightArm = makeArm(0.275);
   procedural.add(leftArm, rightArm);
 
-  // EPIs NR-6 calibrados para silhueta humana realista (1,75 m)
-  const epiGroup = new THREE.Group();
-  const vestTrimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75 });
+  // ============================================================
+  // EPIs NR-6 SEPARADOS POR OSSO (TRONCO + CABEÇA) PARA GLB
+  // ============================================================
+  const torsoEpi = new THREE.Group();
+  torsoEpi.name = 'EPI_Tronco';
+  const headEpi = new THREE.Group();
+  headEpi.name = 'EPI_Cabeca';
 
-  // Colete anatômico afunilado no tronco
-  const vestShell = new THREE.Mesh(new THREE.CylinderGeometry(0.168, 0.148, 0.41, 24), vestMat);
-  vestShell.scale.set(1.0, 1.0, 0.68);
-  vestShell.position.set(0, 1.19, 0.004);
+  const vestTrimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75, side: THREE.DoubleSide });
+
+  // Colete aberto em cima/baixo (sem tampa plana), afunilado e com folga sobre a camisola
+  const vestShell = new THREE.Mesh(new THREE.CylinderGeometry(0.184, 0.168, 0.41, 28, 1, true), vestMat);
+  vestShell.scale.set(1.0, 1.0, 0.78);
+  vestShell.position.set(0, 1.165, 0.006);
   vestShell.castShadow = true;
-  epiGroup.add(vestShell);
+  torsoEpi.add(vestShell);
 
-  // Faixas refletivas horizontais curvadas
+  // Faixas refletivas horizontais (360° rentes ao colete)
   [
-    { y: 1.06, rTop: 0.157, rBot: 0.153 },
-    { y: 1.19, rTop: 0.163, rBot: 0.159 }
+    { y: 1.04, rTop: 0.175, rBot: 0.173 },
+    { y: 1.18, rTop: 0.180, rBot: 0.179 }
   ].forEach(({ y, rTop, rBot }) => {
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, 0.034, 24, 1, true), reflMat);
-    band.scale.set(1.0, 1.0, 0.68);
-    band.position.set(0, y, 0.004);
-    epiGroup.add(band);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, 0.034, 28, 1, true), reflMat);
+    band.scale.set(1.0, 1.0, 0.78);
+    band.position.set(0, y, 0.006);
+    torsoEpi.add(band);
   });
 
-  // Alças de ombro, faixas verticais e zíper central
-  for (const sx of [-0.095, 0.095]) {
-    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.042, 0.165), vestMat);
-    strap.position.set(sx, 1.40, 0.004);
-    epiGroup.add(strap);
-    const vRefl = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.35, 0.008), reflMat);
-    vRefl.position.set(sx * 0.76, 1.20, 0.101);
-    vRefl.rotation.set(0.03, sx > 0 ? 0.35 : -0.35, 0);
-    epiGroup.add(vRefl);
-  }
-  const zipper = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.412, 0.01), vestTrimMat);
-  zipper.position.set(0, 1.19, 0.113);
-  zipper.rotation.x = 0.032;
-  epiGroup.add(zipper);
+  // Faixas refletivas verticais (frente e costas) e fecho central curvos sobre a superfície do colete
+  [
+    { start: 0.36, len: 0.16, mat: reflMat },
+    { start: -0.52, len: 0.16, mat: reflMat },
+    { start: Math.PI + 0.36, len: 0.16, mat: reflMat },
+    { start: Math.PI - 0.52, len: 0.16, mat: reflMat },
+    { start: -0.045, len: 0.09, mat: vestTrimMat }
+  ].forEach(({ start, len, mat }) => {
+    const strip = new THREE.Mesh(new THREE.CylinderGeometry(0.188, 0.172, 0.402, 10, 1, true, start, len), mat);
+    strip.scale.set(1.0, 1.0, 0.78);
+    strip.position.set(0, 1.165, 0.006);
+    torsoEpi.add(strip);
+  });
 
-  // Capacete industrial oval + nervura central + aba apenas frontal
+  // Alças curvas suaves sobre os ombros
+  for (const sx of [-0.118, 0.118]) {
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.022, 8, 18, Math.PI), vestMat);
+    strap.rotation.y = Math.PI / 2;
+    strap.scale.set(1.22, 0.52, 1.0);
+    strap.position.set(sx, 1.355, 0.006);
+    torsoEpi.add(strap);
+  }
+
+  // Capacete industrial oval com folga para cabelo + nervura curva integrada
   const helmet = new THREE.Mesh(
-    new THREE.SphereGeometry(0.108, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    new THREE.SphereGeometry(0.122, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.56),
     helmetMat
   );
-  helmet.scale.set(0.98, 0.95, 1.12);
-  helmet.position.set(0, 1.66, 0.002);
+  helmet.scale.set(1.02, 0.96, 1.16);
+  helmet.position.set(0, 1.665, 0.006);
   helmet.castShadow = true;
-  epiGroup.add(helmet);
+  headEpi.add(helmet);
 
-  const helmetRidge = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.02, 0.165), helmetMat);
-  helmetRidge.position.set(0, 1.756, 0.002);
-  epiGroup.add(helmetRidge);
+  const helmetRidge = new THREE.Mesh(new THREE.TorusGeometry(0.122, 0.011, 8, 20, Math.PI * 0.72), helmetMat);
+  helmetRidge.rotation.set(0, Math.PI / 2, Math.PI * 0.14);
+  helmetRidge.scale.set(1.16, 0.96, 1.0);
+  helmetRidge.position.set(0, 1.665, 0.006);
+  headEpi.add(helmetRidge);
 
   const helmetVisor = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.105, 0.115, 0.015, 20, 1, false, -Math.PI * 0.38, Math.PI * 0.76),
+    new THREE.CylinderGeometry(0.118, 0.132, 0.014, 22, 1, false, -Math.PI * 0.36, Math.PI * 0.72),
     helmetMat
   );
-  helmetVisor.scale.set(1.0, 1.0, 1.24);
-  helmetVisor.position.set(0, 1.658, 0.032);
-  epiGroup.add(helmetVisor);
+  helmetVisor.scale.set(1.02, 1.0, 1.24);
+  helmetVisor.position.set(0, 1.662, 0.038);
+  headEpi.add(helmetVisor);
 
-  // Protetor auricular encostado nas orelhas + arco superior
+  // Protetor auricular encostado às orelhas
   const earMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 });
   const earPadMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.7 });
-  const earArch = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.006, 8, 20, Math.PI), earPadMat);
-  earArch.position.set(0, 1.605, 0.002);
-  epiGroup.add(earArch);
-  for (const ex of [-0.094, 0.094]) {
+  const earArch = new THREE.Mesh(new THREE.TorusGeometry(0.104, 0.006, 8, 20, Math.PI), earPadMat);
+  earArch.position.set(0, 1.595, 0.002);
+  headEpi.add(earArch);
+  for (const ex of [-0.102, 0.102]) {
     const muff = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.022, 14), earMat);
     muff.rotation.z = Math.PI / 2;
     muff.scale.set(1.22, 1.0, 0.92);
-    muff.position.set(ex, 1.605, 0.002);
-    epiGroup.add(muff);
+    muff.position.set(ex, 1.595, 0.002);
+    headEpi.add(muff);
     const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.01, 14), earPadMat);
     cushion.rotation.z = Math.PI / 2;
     cushion.scale.set(1.22, 1.0, 0.92);
-    cushion.position.set(ex * 0.90, 1.605, 0.002);
-    epiGroup.add(cushion);
+    cushion.position.set(ex * 0.90, 1.595, 0.002);
+    headEpi.add(cushion);
   }
 
-  // Óculos de proteção NR-6 (visor curvo translúcido + hastes)
+  // Óculos de proteção NR-6 avançados à frente dos olhos + armação superior
   const glassesMat = new THREE.MeshStandardMaterial({
-    color: 0xbae6fd, transparent: true, opacity: 0.52, roughness: 0.08, metalness: 0.25, side: THREE.DoubleSide
+    color: 0xbae6fd, transparent: true, opacity: 0.58, roughness: 0.08, metalness: 0.25, side: THREE.DoubleSide
   });
   const glassesVisor = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.084, 0.084, 0.034, 20, 1, true, -1.05, 2.1),
+    new THREE.CylinderGeometry(0.088, 0.088, 0.036, 22, 1, true, -1.0, 2.0),
     glassesMat
   );
-  glassesVisor.position.set(0, 1.618, 0.028);
-  epiGroup.add(glassesVisor);
-  for (const gx of [-0.076, 0.076]) {
-    const temple = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.007, 0.078), earPadMat);
-    temple.position.set(gx, 1.622, 0.036);
-    epiGroup.add(temple);
+  glassesVisor.position.set(0, 1.612, 0.044);
+  headEpi.add(glassesVisor);
+
+  const glassesFrame = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.089, 0.089, 0.007, 22, 1, true, -1.02, 2.04),
+    earPadMat
+  );
+  glassesFrame.position.set(0, 1.629, 0.044);
+  headEpi.add(glassesFrame);
+
+  for (const gx of [-0.078, 0.078]) {
+    const temple = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.007, 0.088), earPadMat);
+    temple.position.set(gx, 1.618, 0.046);
+    headEpi.add(temple);
   }
 
-  epiGroup.visible = false;
+  torsoEpi.visible = false;
+  headEpi.visible = false;
 
-  visual.add(procedural);
-  visual.add(epiGroup);
+  // Controlador unificado compatível com avatarApi.epiGroup.visible
+  const epiGroup = new THREE.Group();
+  const epiParts = [torsoEpi, headEpi];
+  let _epiVisible = false;
+  Object.defineProperty(epiGroup, 'visible', {
+    get() { return _epiVisible; },
+    set(v) {
+      _epiVisible = Boolean(v);
+      epiParts.forEach((p) => { p.visible = _epiVisible; });
+    }
+  });
+
+  visual.add(procedural, torsoEpi, headEpi);
   root.add(visual);
   scene.add(root);
 
@@ -1153,7 +1192,25 @@ export function buildAvatar(scene, cfg) {
   if (cfg.glbUrl) {
     gltfLoader.load(cfg.glbUrl, (gltf) => {
       const model = gltf.scene;
-      model.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+      let headBone = null;
+      let spine1Bone = null;
+      let spine2Bone = null;
+      let spineBone = null;
+
+      model.traverse((n) => {
+        if (n.isMesh) {
+          n.castShadow = true;
+          n.receiveShadow = false;
+        }
+        if (n.isBone) {
+          const bn = n.name.toLowerCase();
+          if (!headBone && /head(?!.*end)/.test(bn)) headBone = n;
+          if (!spine1Bone && /spine1/.test(bn)) spine1Bone = n;
+          if (!spine2Bone && /spine2/.test(bn)) spine2Bone = n;
+          if (!spineBone && /spine(?!\d)/.test(bn)) spineBone = n;
+        }
+      });
+
       const box = new THREE.Box3().setFromObject(model);
       const size = box.getSize(new THREE.Vector3());
       if (size.y > 0.01) {
@@ -1164,6 +1221,15 @@ export function buildAvatar(scene, cfg) {
       procedural.visible = false;
       visual.add(model);
       avatarApi.usingGLB = true;
+
+      // Acopla cabeça e tronco aos ossos do esqueleto Mixamo ainda em T-Pose
+      root.updateMatrixWorld(true);
+      const torsoBone = spine1Bone || spine2Bone || spineBone;
+      if (headBone) headBone.attach(headEpi);
+      if (torsoBone) torsoBone.attach(torsoEpi);
+      headEpi.visible = avatarApi.epiGroup.visible;
+      torsoEpi.visible = avatarApi.epiGroup.visible;
+
       const validClips = (gltf.animations || []).filter((c) => c.tracks && c.tracks.length > 0 && c.duration > 0);
       if (validClips.length > 0) {
         const mixer = new THREE.AnimationMixer(model);
