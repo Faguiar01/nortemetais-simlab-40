@@ -503,12 +503,15 @@ function animate() {
       interactPrompt.classList.add('hidden');
     }
 
-    // Câmera 3ª pessoa sobre o ombro
-    const p = avatarObj.root.position;
-    const horiz = camDist * Math.cos(camPitch);
-    const vert = camDist * Math.sin(camPitch);
-    camera3D.position.set(p.x + horiz * Math.sin(camYaw), p.y + 1.52 + vert, p.z + horiz * Math.cos(camYaw));
-    camera3D.lookAt(p.x, p.y + 1.38, p.z);
+    // Câmera 3ª pessoa sobre o ombro (presa dentro dos limites internos do galpão)
+ const p = avatarObj.root.position;
+ const horiz = camDist * Math.cos(camPitch);
+ const vert = camDist * Math.sin(camPitch);
+ const camX = THREE.MathUtils.clamp(p.x + horiz * Math.sin(camYaw), -19.2, 19.2);
+ const camY = THREE.MathUtils.clamp(p.y + 1.52 + vert, 0.6, 6.8);
+ const camZ = THREE.MathUtils.clamp(p.z + horiz * Math.cos(camYaw), -11.8, 11.8);
+ camera3D.position.set(camX, camY, camZ);
+ camera3D.lookAt(p.x, p.y + 1.38, p.z);
   }
 
   renderer.render(scene, state.mode2D ? camera2D : camera3D);
