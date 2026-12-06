@@ -121,13 +121,11 @@ function getInteractPadTexture(stateKey) {
   const ctx = c.getContext('2d');
   ctx.clearRect(0, 0, 256, 256);
 
-  // Disco translúcido de base
   ctx.beginPath();
   ctx.arc(128, 128, 112, 0, Math.PI * 2);
   ctx.fillStyle = palette.bg;
   ctx.fill();
 
-  // Anel externo tracejado industrial
   ctx.beginPath();
   ctx.setLineDash([18, 10]);
   ctx.arc(128, 128, 112, 0, Math.PI * 2);
@@ -135,7 +133,6 @@ function getInteractPadTexture(stateKey) {
   ctx.lineWidth = 10;
   ctx.stroke();
 
-  // Anel interno sólido
   ctx.setLineDash([]);
   ctx.beginPath();
   ctx.arc(128, 128, 84, 0, Math.PI * 2);
@@ -143,7 +140,6 @@ function getInteractPadTexture(stateKey) {
   ctx.lineWidth = 4;
   ctx.stroke();
 
-  // Tecla [E] central de alto contraste
   const rx = 86, ry = 66, rw = 84, rh = 84, r = 14;
   ctx.fillStyle = palette.badgeBg;
   ctx.beginPath();
@@ -161,7 +157,6 @@ function getInteractPadTexture(stateKey) {
   ctx.textBaseline = 'middle';
   ctx.fillText(stateKey === 'green' ? '✓' : 'E', 128, 110);
 
-  // Legenda inferior no piso
   ctx.fillStyle = '#f8fafc';
   ctx.font = 'bold 24px Segoe UI, sans-serif';
   ctx.fillText(palette.sub, 128, 178);
@@ -176,7 +171,6 @@ export function createInteractPad(scene, x, z, initialColor = 'amber') {
   const group = new THREE.Group();
   group.position.set(x, 0.032, z);
 
-  // Decal principal com [E] no piso
   const padMat = new THREE.MeshBasicMaterial({
     map: getInteractPadTexture(initialColor),
     transparent: true,
@@ -186,7 +180,6 @@ export function createInteractPad(scene, x, z, initialColor = 'amber') {
   padMesh.rotation.x = -Math.PI / 2;
   group.add(padMesh);
 
-  // Anel externo pulsante (expande suavemente para chamar atenção no chão de fábrica)
   const colorHexMap = { amber: 0xf59e0b, cyan: 0x38bdf8, green: 0x22c55e };
   const pulseMat = new THREE.MeshBasicMaterial({
     color: colorHexMap[initialColor] || 0xf59e0b,
@@ -874,7 +867,6 @@ export function buildObstacle(scene, cfg, addCollider) {
   marker.position.set(0, 2.05, 0);
   group.add(marker);
 
-  // Posição caminhável ideal no piso para o marcador [E] de cada obstáculo
   const padOffsets = {
     hidrante: [1.55, 0],
     caixas_corredor: [0, 1.35],
@@ -994,9 +986,9 @@ export function buildAvatar(scene, cfg) {
   const uniformMat = new THREE.MeshStandardMaterial({ color: 0x172554, roughness: 0.72 });
   const pantsMat = new THREE.MeshStandardMaterial({ color: 0x0f1b42, roughness: 0.78 });
   const bootMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.45 });
-  const vestMat = new THREE.MeshStandardMaterial({ color: 0xbef264, emissive: 0x3f6212, emissiveIntensity: 0.3, roughness: 0.38 });
-  const reflMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0x94a3b8, emissiveIntensity: 0.45, roughness: 0.2, metalness: 0.4 });
-  const helmetMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.22, metalness: 0.12 });
+  const vestMat = new THREE.MeshStandardMaterial({ color: 0xa3e635, emissive: 0x365314, emissiveIntensity: 0.14, roughness: 0.68 });
+  const reflMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0x94a3b8, emissiveIntensity: 0.35, roughness: 0.25, metalness: 0.45 });
+  const helmetMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.24, metalness: 0.12 });
 
   const procedural = new THREE.Group();
 
@@ -1043,26 +1035,100 @@ export function buildAvatar(scene, cfg) {
   const rightArm = makeArm(0.275);
   procedural.add(leftArm, rightArm);
 
+  // EPIs NR-6 calibrados para silhueta humana realista (1,75 m)
   const epiGroup = new THREE.Group();
-  const vest = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.44, 0.275), vestMat);
-  vest.position.y = 1.18; vest.castShadow = true; epiGroup.add(vest);
-  for (const ry of [1.05, 1.18]) {
-    const hBand = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.042, 0.285), reflMat);
-    hBand.position.y = ry; epiGroup.add(hBand);
+  const vestTrimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75 });
+
+  // Colete anatômico afunilado no tronco
+  const vestShell = new THREE.Mesh(new THREE.CylinderGeometry(0.168, 0.148, 0.41, 24), vestMat);
+  vestShell.scale.set(1.0, 1.0, 0.68);
+  vestShell.position.set(0, 1.19, 0.004);
+  vestShell.castShadow = true;
+  epiGroup.add(vestShell);
+
+  // Faixas refletivas horizontais curvadas
+  [
+    { y: 1.06, rTop: 0.157, rBot: 0.153 },
+    { y: 1.19, rTop: 0.163, rBot: 0.159 }
+  ].forEach(({ y, rTop, rBot }) => {
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, 0.034, 24, 1, true), reflMat);
+    band.scale.set(1.0, 1.0, 0.68);
+    band.position.set(0, y, 0.004);
+    epiGroup.add(band);
+  });
+
+  // Alças de ombro, faixas verticais e zíper central
+  for (const sx of [-0.095, 0.095]) {
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.042, 0.165), vestMat);
+    strap.position.set(sx, 1.40, 0.004);
+    epiGroup.add(strap);
+    const vRefl = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.35, 0.008), reflMat);
+    vRefl.position.set(sx * 0.76, 1.20, 0.101);
+    vRefl.rotation.set(0.03, sx > 0 ? 0.35 : -0.35, 0);
+    epiGroup.add(vRefl);
   }
-  for (const rx of [-0.12, 0.12]) {
-    const vBand = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.42, 0.285), reflMat);
-    vBand.position.set(rx, 1.19, 0); epiGroup.add(vBand);
-  }
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.15, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), helmetMat);
-  helmet.position.y = 1.65; helmet.castShadow = true; epiGroup.add(helmet);
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.026, 18), helmetMat);
-  brim.position.set(0, 1.64, 0.035); epiGroup.add(brim);
+  const zipper = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.412, 0.01), vestTrimMat);
+  zipper.position.set(0, 1.19, 0.113);
+  zipper.rotation.x = 0.032;
+  epiGroup.add(zipper);
+
+  // Capacete industrial oval + nervura central + aba apenas frontal
+  const helmet = new THREE.Mesh(
+    new THREE.SphereGeometry(0.108, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    helmetMat
+  );
+  helmet.scale.set(0.98, 0.95, 1.12);
+  helmet.position.set(0, 1.66, 0.002);
+  helmet.castShadow = true;
+  epiGroup.add(helmet);
+
+  const helmetRidge = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.02, 0.165), helmetMat);
+  helmetRidge.position.set(0, 1.756, 0.002);
+  epiGroup.add(helmetRidge);
+
+  const helmetVisor = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.105, 0.115, 0.015, 20, 1, false, -Math.PI * 0.38, Math.PI * 0.76),
+    helmetMat
+  );
+  helmetVisor.scale.set(1.0, 1.0, 1.24);
+  helmetVisor.position.set(0, 1.658, 0.032);
+  epiGroup.add(helmetVisor);
+
+  // Protetor auricular encostado nas orelhas + arco superior
   const earMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 });
-  for (const ex of [-0.145, 0.145]) {
-    const muff = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.036, 12), earMat);
-    muff.rotation.z = Math.PI / 2; muff.position.set(ex, 1.57, 0); epiGroup.add(muff);
+  const earPadMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.7 });
+  const earArch = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.006, 8, 20, Math.PI), earPadMat);
+  earArch.position.set(0, 1.605, 0.002);
+  epiGroup.add(earArch);
+  for (const ex of [-0.094, 0.094]) {
+    const muff = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.022, 14), earMat);
+    muff.rotation.z = Math.PI / 2;
+    muff.scale.set(1.22, 1.0, 0.92);
+    muff.position.set(ex, 1.605, 0.002);
+    epiGroup.add(muff);
+    const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.01, 14), earPadMat);
+    cushion.rotation.z = Math.PI / 2;
+    cushion.scale.set(1.22, 1.0, 0.92);
+    cushion.position.set(ex * 0.90, 1.605, 0.002);
+    epiGroup.add(cushion);
   }
+
+  // Óculos de proteção NR-6 (visor curvo translúcido + hastes)
+  const glassesMat = new THREE.MeshStandardMaterial({
+    color: 0xbae6fd, transparent: true, opacity: 0.52, roughness: 0.08, metalness: 0.25, side: THREE.DoubleSide
+  });
+  const glassesVisor = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.084, 0.084, 0.034, 20, 1, true, -1.05, 2.1),
+    glassesMat
+  );
+  glassesVisor.position.set(0, 1.618, 0.028);
+  epiGroup.add(glassesVisor);
+  for (const gx of [-0.076, 0.076]) {
+    const temple = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.007, 0.078), earPadMat);
+    temple.position.set(gx, 1.622, 0.036);
+    epiGroup.add(temple);
+  }
+
   epiGroup.visible = false;
 
   visual.add(procedural);
