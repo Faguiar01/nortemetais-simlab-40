@@ -1048,25 +1048,25 @@ export function buildAvatar(scene, cfg) {
 
   const vestTrimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75, side: THREE.DoubleSide });
 
-  // Colete aberto em cima/baixo (sem tampa plana), afunilado e com folga sobre a camisola
-  const vestShell = new THREE.Mesh(new THREE.CylinderGeometry(0.184, 0.168, 0.41, 28, 1, true), vestMat);
-  vestShell.scale.set(1.0, 1.0, 0.78);
-  vestShell.position.set(0, 1.165, 0.006);
+  // Colete aberto em cima/baixo, alinhado à frente do tronco (sem alças salientes)
+  const vestShell = new THREE.Mesh(new THREE.CylinderGeometry(0.188, 0.182, 0.40, 28, 1, true), vestMat);
+  vestShell.scale.set(1.0, 1.0, 0.80);
+  vestShell.position.set(0, 1.16, 0.024);
   vestShell.castShadow = true;
   torsoEpi.add(vestShell);
 
   // Faixas refletivas horizontais (360° rentes ao colete)
   [
-    { y: 1.04, rTop: 0.175, rBot: 0.173 },
-    { y: 1.18, rTop: 0.180, rBot: 0.179 }
+    { y: 1.04, rTop: 0.1865, rBot: 0.1860 },
+    { y: 1.18, rTop: 0.1880, rBot: 0.1875 }
   ].forEach(({ y, rTop, rBot }) => {
     const band = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, 0.034, 28, 1, true), reflMat);
-    band.scale.set(1.0, 1.0, 0.78);
-    band.position.set(0, y, 0.006);
+    band.scale.set(1.0, 1.0, 0.80);
+    band.position.set(0, y, 0.024);
     torsoEpi.add(band);
   });
 
-  // Faixas refletivas verticais (frente e costas) e fecho central curvos sobre a superfície do colete
+  // Faixas refletivas verticais (frente e costas) e fecho central
   [
     { start: 0.36, len: 0.16, mat: reflMat },
     { start: -0.52, len: 0.16, mat: reflMat },
@@ -1074,22 +1074,13 @@ export function buildAvatar(scene, cfg) {
     { start: Math.PI - 0.52, len: 0.16, mat: reflMat },
     { start: -0.045, len: 0.09, mat: vestTrimMat }
   ].forEach(({ start, len, mat }) => {
-    const strip = new THREE.Mesh(new THREE.CylinderGeometry(0.188, 0.172, 0.402, 10, 1, true, start, len), mat);
-    strip.scale.set(1.0, 1.0, 0.78);
-    strip.position.set(0, 1.165, 0.006);
+    const strip = new THREE.Mesh(new THREE.CylinderGeometry(0.191, 0.185, 0.396, 10, 1, true, start, len), mat);
+    strip.scale.set(1.0, 1.0, 0.80);
+    strip.position.set(0, 1.16, 0.024);
     torsoEpi.add(strip);
   });
 
-  // Alças curvas suaves sobre os ombros
-  for (const sx of [-0.118, 0.118]) {
-    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.022, 8, 18, Math.PI), vestMat);
-    strap.rotation.y = Math.PI / 2;
-    strap.scale.set(1.22, 0.52, 1.0);
-    strap.position.set(sx, 1.355, 0.006);
-    torsoEpi.add(strap);
-  }
-
-  // Capacete industrial oval com folga para cabelo + nervura curva integrada
+   // Capacete industrial oval com folga para cabelo + nervura curva integrada
   const helmet = new THREE.Mesh(
     new THREE.SphereGeometry(0.122, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.56),
     helmetMat
@@ -1134,7 +1125,7 @@ export function buildAvatar(scene, cfg) {
 
   // Óculos de proteção NR-6 avançados à frente dos olhos + armação superior
   const glassesMat = new THREE.MeshStandardMaterial({
-    color: 0xbae6fd, transparent: true, opacity: 0.58, roughness: 0.08, metalness: 0.25, side: THREE.DoubleSide
+    color: 0xbae6fd, transparent: true, opacity: 0.36, roughness: 0.08, metalness: 0.25, side: THREE.DoubleSide
   });
   const glassesVisor = new THREE.Mesh(
     new THREE.CylinderGeometry(0.088, 0.088, 0.036, 22, 1, true, -1.0, 2.0),
