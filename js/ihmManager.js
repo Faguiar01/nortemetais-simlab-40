@@ -1,7 +1,8 @@
 import {
   validateBlockKey, validateTeacherPassword, evaluateCriteria,
   computeDowntimeSummary, exportParadasCSV, exportSimlabFile,
-  parseAndVerifySimlabFile, saveToLocalStorage, clearLocalStorage, formatTimestamp
+  parseAndVerifySimlabFile, saveToLocalStorage, clearLocalStorage,
+  createInitialSession, formatTimestamp
 } from './dataEngine.js';
 
 export function createIHMManager(ctx) {
@@ -30,6 +31,35 @@ export function createIHMManager(ctx) {
   }
 
   closeBtn.addEventListener('click', close);
+
+  // 0. TELA DE RETOMADA PARA PCS COMPARTILHADOS DE LABORATÓRIO
+  function openResumeChoiceModal() {
+    const s = ctx.session;
+    const insp = Object.values(s.obstaculosInspecionados || {}).filter(Boolean).length;
+    const fix = Object.values(s.obstaculosCorrigidos || {}).filter(Boolean).length;
+
+    open('Sessão Encontrada neste Computador — NorteMetais SimLab 4.0', `
+      <div class="ihm-info">
+        Foi detectado um progresso salvo automaticamente neste navegador:<br/>
+        <b>Equipe:</b> ${s.equipe} &nbsp;|&nbsp; <b>Rodada:</b> Bloco 1 (${s.rodadaAtual}) &nbsp;|&nbsp; <b>EPIs NR-6:</b> ${s.epiEquipado ? 'Equipados' : 'Pendente'} &nbsp;|&nbsp; <b>5S:</b> ${insp}/8 insp., ${fix}/8 corr.
+      </div>
+      <p style="margin-top:12px;">Se você é de outro turno ou outra equipe usando este computador do laboratório, inicie um novo Squad ou carregue seu arquivo <code>.simlab</code>.</p>
+      <div class="ihm-actions space-between" style="margin-top:18px;">
+        <button class="btn-secondary" id="btn-new-squad">Iniciar Novo Squad / Trocar Turno</button>
+        <button class="btn-success" id="btn-resume-saved">Continuar Sessão (${s.equipe})</button>
+      </div>
+    `, false);
+
+    document.getElementById('btn-resume-saved').onclick = () => {
+      allowClose = true;
+      close();
+    };
+    document.getElementById('btn-new-squad').onclick = () => {
+      clearLocalStorage();
+      ctx.resetSessionInMemory(createInitialSession());
+      openLoginModal();
+    };
+  }
 
   // 1. TELA DE ACESSO (SQUAD / LGPD / CÓDIGO-CHAVE / IMPORTAR .SIMLAB)
   function openLoginModal() {
@@ -109,7 +139,7 @@ export function createIHMManager(ctx) {
     open('BRIEFING DO SUPERVISOR DE TURNO — NORTEMETAIS (TURNO 1 → 2)', `
       <div class="briefing-box">
         <p>"Bem-vindos à <b>NorteMetais Componentes Industriais</b>. Na última semana, nossas três linhas de montagem (<b>A, B e C</b>) sofreram quedas severas de produtividade na troca de turno.</p>
-        <p style="margin-top:10px;">Antes de entrar no galpão, passem pelo <b>Vestiário</b> e equipem os EPIs obrigatórios (<b>NR-6</b>). Em seguida, inspecionem corredores, hidrantes e linhas de produção, identifiquem obstruções e falhas de 5S e registrem os motivos de parada da planta.</p>
+        <p style="margin-top:10px;">Antes de entrar no galpão, caminhem até a <b>Central de EPIs (NR-6)</b> à esquerda no Vestiário, apertem <b>E</b> e equipem os EPIs obrigatórios. Em seguida, inspecionem corredores, hidrantes e linhas de produção, identifiquem obstruções e falhas de 5S e registrem os motivos de parada da planta.</p>
         <p style="margin-top:10px;color:#fbbf24;"><b>Meta da equipe:</b> reduzir o tempo total de paradas em pelo menos <b>30%</b>."</p>
       </div>
       <div class="ihm-actions">
@@ -119,7 +149,7 @@ export function createIHMManager(ctx) {
     document.getElementById('btn-start-mission').onclick = () => close();
   }
 
-  // 3. IHM VESTIÁRIO NR-6 (6 ITENS: 3 OBRIGATÓRIOS + 3 INADEQUADOS + JUSTIFICATIVA)
+  // 3. IHM VESTIÁRIO NR-6
   function openVestiarioIHM() {
     const s = ctx.session;
     open('IHM Vestiário — Seleção de EPIs Obrigatórios (NR-6)', `
@@ -168,7 +198,7 @@ export function createIHMManager(ctx) {
     };
   }
 
-  // 4. IHM INSPEÇÃO / CORREÇÃO DOS 8 PONTOS 5S & NR-23
+  // 4. IHM 8 PONTOS 5S & NR-23
   function openObstacleIHM(obsObj) {
     const cfg = obsObj.cfg;
     const s = ctx.session;
@@ -220,7 +250,7 @@ export function createIHMManager(ctx) {
     }
   }
 
-  // 5. PAINEL DE TURNO, PARADAS, EXPORTAÇÃO CSV / .SIMLAB / PNG E ORIENTAÇÃO AVA
+  // 5. PAINEL DE TURNO / CSV / .SIMLAB / PNG
   function openTurnoPanel() {
     const s = ctx.session;
     const resumo = computeDowntimeSummary(s, ctx.cenario);
@@ -287,7 +317,7 @@ export function createIHMManager(ctx) {
     document.getElementById('btn-save-simlab').onclick = () => exportSimlabFile(ctx.session, 'B1');
   }
 
-  // 6. PAINEL DOCENTE (CTRL + SHIFT + P) — SEÇÃO 5.2
+  // 6. PAINEL DOCENTE (CTRL + SHIFT + P)
   function openTeacherPanel() {
     open('Painel Docente — Autenticação (Ctrl+Shift+P)', `
       <p>Informe a senha docente para acessar evidências C1–C6, integridade de checksum, velocidade de teste e modo reposição:</p>
@@ -344,9 +374,7 @@ export function createIHMManager(ctx) {
       </div>
     `);
 
-    document.getElementById('doc-timescale').onchange = (e) => {
-      ctx.state.timeScale = Number(e.target.value);
-    };
+    document.getElementById('doc-timescale').onchange = (e) => { ctx.state.timeScale = Number(e.target.value); };
     document.getElementById('btn-doc-apply-rep').onclick = () => {
       const pseudo = document.getElementById('doc-rep').value.trim();
       if (pseudo) {
@@ -371,5 +399,8 @@ export function createIHMManager(ctx) {
     };
   }
 
-  return { open, close, openLoginModal, openBriefingModal, openVestiarioIHM, openObstacleIHM, openTurnoPanel, openTeacherPanel };
+  return {
+    open, close, openResumeChoiceModal, openLoginModal,
+    openBriefingModal, openVestiarioIHM, openObstacleIHM, openTurnoPanel, openTeacherPanel
+  };
 }

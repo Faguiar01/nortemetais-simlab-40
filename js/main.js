@@ -18,13 +18,14 @@ const state = {
   interactables: [],
   gates: {},
   obstaclesMap: {},
-  animRegistry: { lines: {} },
+  animRegistry: { lines: {}, epiMarker: null },
   spaghettiPoints: [],
   activeEventBannerTimer: 0
 };
 
 let cenario = null;
-let session = loadFromLocalStorage() || createInitialSession();
+const savedLocal = loadFromLocalStorage();
+let session = savedLocal || createInitialSession();
 let avatarObj = null;
 let activeInteractable = null;
 
@@ -93,7 +94,7 @@ function collidesAt(x, z, radius = 0.42) {
         session.violacoesEPI++;
         evaluateCriteria(session, cenario);
         saveToLocalStorage(session);
-        showToast('BLOQUEIO NR-6: Equipe os EPIs obrigatórios no Vestiário antes de entrar na fábrica! (Registrado em C1)', 'danger');
+        showToast('BLOQUEIO NR-6: Vá até a Central de EPIs (NR-6) no Vestiário e aperte E antes de entrar na fábrica! (Registrado em C1)', 'danger');
       }
       return true;
     }
@@ -108,7 +109,7 @@ function showToast(msg, type = 'warn') {
   state.activeEventBannerTimer = 4.5;
 }
 
-// Diagrama Espaguete 3D/2D (fita luminosa ciano bem visível no piso)
+// Diagrama Espaguete 3D/2D
 let spaghettiMesh = null;
 const spaghettiMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
 
@@ -129,8 +130,8 @@ function updateSpaghettiGeometry() {
     const curr = pts[i];
     const prev = pts[Math.max(0, i - 1)];
     const next = pts[Math.min(pts.length - 1, i + 1)];
-    let tx = next.x - prev.x;
-    let tz = next.z - prev.z;
+    const tx = next.x - prev.x;
+    const tz = next.z - prev.z;
     const len = Math.hypot(tx, tz) || 1;
     const nx = -tz / len;
     const nz = tx / len;
@@ -189,6 +190,13 @@ const appContext = {
   syncUI,
   syncWorldFromSession,
   exportSpaghettiPNG,
+  resetSessionInMemory(freshSession) {
+    session = freshSession;
+    if (avatarObj && cenario) {
+      avatarObj.root.position.set(cenario.avatar.spawn.x, 0, cenario.avatar.spawn.z);
+    }
+    syncWorldFromSession();
+  },
   applyLoadedSession(loadedSession, integrityOk) {
     session = loadedSession;
     session.autenticado = true;
@@ -224,6 +232,7 @@ function syncUI() {
 
 function syncWorldFromSession() {
   if (avatarObj) avatarObj.epiGroup.visible = !!session.epiEquipado;
+  if (state.animRegistry.epiMarker) state.animRegistry.epiMarker.visible = !session.epiEquipado;
 
   const g1 = state.gates['Portao_Bloco1_EPI'];
   if (g1) {
@@ -252,13 +261,25 @@ function syncWorldFromSession() {
   syncUI();
 }
 
-// Controles
+// Controles — Câmera inicial enquadrando Central de EPIs (à esquerda) e Portão B1 (à frente)
 const keys = {};
-let camYaw = Math.PI;
-let camPitch = 0.24; // Câmera estilo 3ª pessoa realista (mais baixa e imersiva)
-let camDist = 3.9;
+let camYaw = 2.48;
+let camPitch = 0.25;
+let camDist = 3.8;
 let isDragging = false;
 let prevMouse = { x: 0, y: 0 };
+
+function updateCamera3D() {
+  if (!avatarObj) return;
+  const p = avatarObj.root.position;
+  const horiz = camDist * Math.cos(camPitch);
+  const vert = camDist * Math.sin(camPitch);
+  const camX = THREE.MathUtils.clamp(p.x + horiz * Math.sin(camYaw), -19.2, 19.2);
+  const camY = THREE.MathUtils.clamp(p.y + 1.52 + vert, 0.6, 6.8);
+  const camZ = THREE.MathUtils.clamp(p.z + horiz * Math.cos(camYaw), -11.8, 11.8);
+  camera3D.position.set(camX, camY, camZ);
+  camera3D.lookAt(p.x, p.y + 1.38, p.z);
+}
 
 function set2DMode(flag) {
   state.mode2D = flag;
@@ -308,7 +329,6 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// Simulação determinística de paradas durante o turno
 const firedEvents = new Set();
 function updateShiftSimulation(dt) {
   if (session.rodadaStatus !== 'em_andamento') return;
@@ -345,15 +365,14 @@ async function init() {
   const resp = await fetch('cenario.json');
   cenario = await resp.json();
 
-  buildWarehouse(scene, renderer, addCollider);
+  buildWarehouse(scene, renderer, addCollider, state.animRegistry);
   cenario.portoes.forEach((g) => buildGate(scene, g, addCollider, state.gates));
   cenario.linhas.forEach((l) => buildConveyorLine(scene, l, addCollider, state.animRegistry));
   cenario.obstaculos.forEach((o) => {
     const built = buildObstacle(scene, o, addCollider);
     state.obstaclesMap[o.id] = built;
     state.interactables.push({
-      id: o.id,
-      label: `Inspecionar ${o.id} (${o.norma})`,
+      id: o.id, label: `Inspecionar ${o.id} (${o.norma})`,
       x: o.x, z: o.z, raio: 2.35,
       onInteract: () => ihm.openObstacleIHM(built)
     });
@@ -363,13 +382,21 @@ async function init() {
 
   cenario.triggers.forEach((tr) => {
     state.interactables.push({
-      id: tr.id, label: tr.label, x: tr.x, z: tr.z, raio: tr.raio,
+      id: tr.id,
+      label: tr.acao === 'vestiario_nr6' ? 'Equipar EPIs — Central NR-6' : tr.label,
+      x: tr.x, z: tr.z, raio: tr.raio,
       onInteract: () => tr.acao === 'vestiario_nr6' ? ihm.openVestiarioIHM() : ihm.openTurnoPanel()
     });
   });
 
   syncWorldFromSession();
-  if (!session.autenticado) ihm.openLoginModal();
+  updateCamera3D(); // Posiciona a câmera corretamente já no 1º frame (mesmo com modal aberto!)
+
+  if (savedLocal && session.autenticado) {
+    ihm.openResumeChoiceModal();
+  } else {
+    ihm.openLoginModal();
+  }
   animate();
 }
 
@@ -402,6 +429,10 @@ function animate() {
       if (unit.position.z > l.maxZ) unit.position.z = l.minZ;
     });
   });
+
+  if (state.animRegistry.epiMarker && state.animRegistry.epiMarker.visible) {
+    state.animRegistry.epiMarker.rotation.y += dt * 2.5;
+  }
 
   Object.values(state.obstaclesMap).forEach((o) => {
     if (o.marker.visible) o.marker.rotation.y += dt * 2.2;
@@ -464,7 +495,6 @@ function animate() {
       avatarObj.rightArm.rotation.x = THREE.MathUtils.lerp(avatarObj.rightArm.rotation.x, 0, dt * 10);
     }
 
-    // Telemetria 0,5s
     state.telemetryTimer += dt;
     if (state.telemetryTimer >= 0.5) {
       state.telemetryTimer = 0;
@@ -486,7 +516,6 @@ function animate() {
       }
     }
 
-    // Detecção Tecla E
     activeInteractable = null;
     let bestDist = Infinity;
     for (const item of state.interactables) {
@@ -503,15 +532,7 @@ function animate() {
       interactPrompt.classList.add('hidden');
     }
 
-    // Câmera 3ª pessoa sobre o ombro (presa dentro dos limites internos do galpão)
- const p = avatarObj.root.position;
- const horiz = camDist * Math.cos(camPitch);
- const vert = camDist * Math.sin(camPitch);
- const camX = THREE.MathUtils.clamp(p.x + horiz * Math.sin(camYaw), -19.2, 19.2);
- const camY = THREE.MathUtils.clamp(p.y + 1.52 + vert, 0.6, 6.8);
- const camZ = THREE.MathUtils.clamp(p.z + horiz * Math.cos(camYaw), -11.8, 11.8);
- camera3D.position.set(camX, camY, camZ);
- camera3D.lookAt(p.x, p.y + 1.38, p.z);
+    updateCamera3D();
   }
 
   renderer.render(scene, state.mode2D ? camera2D : camera3D);

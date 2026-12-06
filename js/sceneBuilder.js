@@ -3,16 +3,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const gltfLoader = new GLTFLoader();
 
-// ============================================================
-// TEXTURAS PROCEDURAIS PBR DE ALTA DEFINIÇÃO (CUSTO ZERO)
-// ============================================================
 function createFactoryFloorTexture(renderer) {
   const canvas = document.createElement('canvas');
   canvas.width = 2048;
   canvas.height = 1280; // 40m x 25m
   const ctx = canvas.getContext('2d');
 
-  // Piso epóxi cinza claro industrial realista
   const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
   grad.addColorStop(0, '#8793a1');
   grad.addColorStop(0.5, '#7c8896');
@@ -20,7 +16,6 @@ function createFactoryFloorTexture(renderer) {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Micro-granulação sutil de piso polido industrial
   for (let i = 0; i < 32000; i++) {
     const x = Math.random() * canvas.width;
     const y = Math.random() * canvas.height;
@@ -33,7 +28,6 @@ function createFactoryFloorTexture(renderer) {
   const wx = (x) => (x + 20) * pxX;
   const wz = (z) => (z + 12.5) * pxZ;
 
-  // Juntas de dilatação discretas (2,5m)
   ctx.strokeStyle = 'rgba(30, 41, 59, 0.22)';
   ctx.lineWidth = 2;
   for (let m = 0; m <= 40; m += 2.5) {
@@ -43,12 +37,10 @@ function createFactoryFloorTexture(renderer) {
     ctx.beginPath(); ctx.moveTo(0, m * pxZ); ctx.lineTo(canvas.width, m * pxZ); ctx.stroke();
   }
 
-  // Corredor Principal + Corredor Sul (faixas amarelas NR-26 nítidas)
   ctx.fillStyle = '#687482';
   ctx.fillRect(wx(-19.6), wz(-5.2), 39.2 * pxX, 4.1 * pxZ);
   ctx.fillRect(wx(-19.6), wz(8.9), 39.2 * pxX, 3.0 * pxZ);
 
-  // Corredores verticais entre linhas (passagem de abastecimento)
   ctx.fillRect(wx(-17.4), wz(-1.1), 2.1 * pxX, 10.0 * pxZ);
   ctx.fillRect(wx(-7.3), wz(-1.1), 3.1 * pxX, 10.0 * pxZ);
   ctx.fillRect(wx(4.2), wz(-1.1), 3.1 * pxX, 10.0 * pxZ);
@@ -58,46 +50,47 @@ function createFactoryFloorTexture(renderer) {
   ctx.strokeRect(wx(-19.6), wz(-5.2), 39.2 * pxX, 4.1 * pxZ);
   ctx.strokeRect(wx(-19.6), wz(8.9), 39.2 * pxX, 3.0 * pxZ);
 
-  // Faixas laterais das passarelas verticais
   ctx.lineWidth = 6;
-  const vLanes = [[-17.4, -15.3], [-7.3, -4.2], [4.2, 7.3]];
-  vLanes.forEach(([x1, x2]) => {
+  [[-17.4, -15.3], [-7.3, -4.2], [4.2, 7.3]].forEach(([x1, x2]) => {
     ctx.beginPath();
     ctx.moveTo(wx(x1), wz(-1.1)); ctx.lineTo(wx(x1), wz(8.9));
     ctx.moveTo(wx(x2), wz(-1.1)); ctx.lineTo(wx(x2), wz(8.9));
     ctx.stroke();
   });
 
-  // Demarcação discreta de setores (sem poluição visual)
-  const drawZone = (x1, z1, w, h, fill, border, title) => {
+  const drawZone = (x1, z1, w, h, fill, border, title, textOffsetZ = 1.2) => {
     ctx.fillStyle = fill;
     ctx.fillRect(wx(x1), wz(z1), w * pxX, h * pxZ);
     ctx.strokeStyle = border;
     ctx.lineWidth = 5;
     ctx.strokeRect(wx(x1), wz(z1), w * pxX, h * pxZ);
-    ctx.fillStyle = 'rgba(248, 250, 252, 0.52)';
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.58)';
     ctx.font = 'bold 20px Segoe UI, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(title, wx(x1 + w / 2), wz(z1 + h - 0.55));
+    ctx.fillText(title, wx(x1 + w / 2), wz(z1 + h - textOffsetZ));
   };
 
-  drawZone(-19.8, -12.3, 11.6, 6.6, 'rgba(14, 165, 233, 0.08)', '#38bdf8', 'VESTIÁRIO (EPIs B1)');
-  drawZone(-7.8, -12.3, 13.6, 6.6, 'rgba(99, 102, 241, 0.07)', '#818cf8', 'RECEBIMENTO & METROLOGIA (B2)');
-  drawZone(6.2, -12.3, 13.6, 6.6, 'rgba(34, 197, 94, 0.07)', '#4ade80', 'ALMOXARIFADO & SUPERMERCADO (B4)');
+  drawZone(-19.8, -12.3, 11.6, 6.6, 'rgba(14, 165, 233, 0.08)', '#38bdf8', 'VESTIÁRIO (EPIs B1)', 1.35);
+  drawZone(-7.8, -12.3, 13.6, 6.6, 'rgba(99, 102, 241, 0.07)', '#818cf8', 'RECEBIMENTO & METROLOGIA (B2)', 1.35);
+  drawZone(6.2, -12.3, 13.6, 6.6, 'rgba(34, 197, 94, 0.07)', '#4ade80', 'ALMOXARIFADO & SUPERMERCADO (B4)', 1.35);
 
-  // Baia das Linhas A, B e C
-  drawZone(-15.1, -0.7, 7.6, 9.2, 'rgba(15, 23, 42, 0.08)', '#eab308', 'LINHA A');
-  drawZone(-3.9, -0.7, 7.8, 9.2, 'rgba(15, 23, 42, 0.08)', '#eab308', 'LINHA B (SMED)');
-  drawZone(7.6, -0.7, 7.8, 9.2, 'rgba(15, 23, 42, 0.08)', '#eab308', 'LINHA C');
+  // Tapete demarcado em frente à Central de EPIs NR-6 (parede Oeste do Vestiário)
+  ctx.fillStyle = 'rgba(14, 165, 233, 0.24)';
+  ctx.fillRect(wx(-19.7), wz(-10.35), 2.5 * pxX, 2.3 * pxZ);
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(wx(-19.7), wz(-10.35), 2.5 * pxX, 2.3 * pxZ);
 
-  // Zona Vermelha NR-23 do Hidrante (Parede Oeste) com borda amarela
+  drawZone(-15.1, -0.7, 7.6, 9.2, 'rgba(15, 23, 42, 0.08)', '#eab308', 'LINHA A', 0.6);
+  drawZone(-3.9, -0.7, 7.8, 9.2, 'rgba(15, 23, 42, 0.08)', '#eab308', 'LINHA B (SMED)', 0.6);
+  drawZone(7.6, -0.7, 7.8, 9.2, 'rgba(15, 23, 42, 0.08)', '#eab308', 'LINHA C', 0.6);
+
   ctx.fillStyle = '#b91c1c';
   ctx.fillRect(wx(-19.8), wz(1.1), 2.3 * pxX, 2.8 * pxZ);
   ctx.strokeStyle = '#facc15';
   ctx.lineWidth = 6;
   ctx.strokeRect(wx(-19.8), wz(1.1), 2.3 * pxX, 2.8 * pxZ);
 
-  // Stencil sutil de corredor
   ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
   ctx.font = 'bold 19px Segoe UI, sans-serif';
   ctx.textAlign = 'center';
@@ -113,7 +106,6 @@ function createCorrugatedWallTexture() {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 512;
   const ctx = c.getContext('2d');
-  // Parte superior: telha metálica trapezoidal clara; parte inferior: pintura cinza industrial
   ctx.fillStyle = '#cbd5e1';
   ctx.fillRect(0, 0, 512, 320);
   for (let x = 0; x < 512; x += 16) {
@@ -122,7 +114,6 @@ function createCorrugatedWallTexture() {
     ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
     ctx.fillRect(x + 5, 0, 4, 320);
   }
-  // Faixa de pintura intermediária + rodapé cinza escuro
   ctx.fillStyle = '#e2e8f0';
   ctx.fillRect(0, 320, 512, 72);
   ctx.fillStyle = '#64748b';
@@ -161,21 +152,16 @@ function createLockerFrontTexture() {
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#1d4ed8';
   ctx.fillRect(0, 0, 256, 512);
-
-  // 2 portas verticais com frestas de ventilação e puxador
   for (let col = 0; col < 2; col++) {
     const x = col * 128;
     ctx.strokeStyle = '#1e3a8a';
     ctx.lineWidth = 6;
     ctx.strokeRect(x + 6, 8, 116, 496);
-
-    // Venezianas superiores e inferiores
     ctx.fillStyle = '#0f172a';
     for (let v = 0; v < 5; v++) {
       ctx.fillRect(x + 26, 36 + v * 12, 76, 5);
       ctx.fillRect(x + 26, 412 + v * 12, 76, 5);
     }
-    // Etiqueta metálica + maçaneta
     ctx.fillStyle = '#cbd5e1';
     ctx.fillRect(x + 44, 118, 40, 18);
     ctx.fillStyle = '#0f172a';
@@ -183,6 +169,32 @@ function createLockerFrontTexture() {
     ctx.fillStyle = '#94a3b8';
     ctx.fillRect(x + 101, 232, 6, 34);
   }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createEpiSignTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 192;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, 512, 192);
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(6, 6, 500, 180);
+  ctx.fillStyle = '#0284c7';
+  ctx.fillRect(16, 16, 480, 56);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 30px Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('CENTRAL DE EPIs — NR-6', 256, 54);
+  ctx.fillStyle = '#facc15';
+  ctx.font = 'bold 24px Segoe UI, sans-serif';
+  ctx.fillText('CALÇADO · ÓCULOS · PROTETOR AURICULAR', 256, 114);
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 22px Segoe UI, sans-serif';
+  ctx.fillText('APROXIME-SE E APERTE [ E ]', 256, 158);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -198,19 +210,15 @@ function createCardboardTexture() {
     ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(60,30,10,0.06)';
     ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 2);
   }
-  // Fita adesiva de lacre + etiqueta de envio + ícones de manuseio
   ctx.fillStyle = '#8b6239';
   ctx.fillRect(0, 114, 256, 28);
   ctx.fillStyle = '#f1f5f9';
   ctx.fillRect(18, 22, 76, 48);
   ctx.fillStyle = '#1e293b';
-  for (let b = 0; b < 14; b++) {
-    ctx.fillRect(24 + b * 4.5, 48, (b % 2 ? 2 : 3), 16);
-  }
+  for (let b = 0; b < 14; b++) ctx.fillRect(24 + b * 4.5, 48, (b % 2 ? 2 : 3), 16);
   ctx.strokeStyle = '#3f2a15';
   ctx.lineWidth = 4;
   ctx.strokeRect(4, 4, 248, 248);
-
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -295,9 +303,9 @@ const sharedCardboardTex = createCardboardTexture();
 const sharedHazardTex = createHazardTexture();
 
 // ============================================================
-// GALPÃO INDUSTRIAL REALISTA (40m x 25m)
+// GALPÃO + CENTRAL VISUAL DE EPIs NR-6 NO VESTIÁRIO
 // ============================================================
-export function buildWarehouse(scene, renderer, addCollider) {
+export function buildWarehouse(scene, renderer, addCollider, animRegistry) {
   const hemi = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.9);
   scene.add(hemi);
 
@@ -312,12 +320,10 @@ export function buildWarehouse(scene, renderer, addCollider) {
   mainLight.shadow.bias = -0.0005;
   scene.add(mainLight);
 
-  // Luz de preenchimento suave oposta (evita sombras duras/escuras)
   const fillLight = new THREE.DirectionalLight(0xcbd5e1, 0.45);
   fillLight.position.set(-16, 14, -10);
   scene.add(fillLight);
 
-  // Piso epóxi 40m x 25m com reflexo industrial
   const floorMat = new THREE.MeshStandardMaterial({
     map: createFactoryFloorTexture(renderer),
     roughness: 0.34,
@@ -329,7 +335,6 @@ export function buildWarehouse(scene, renderer, addCollider) {
   floor.name = 'Piso_Fabrica';
   scene.add(floor);
 
-  // Paredes com chapa corrugada industrial
   const wallTexLong = createCorrugatedWallTexture();
   const wallTexShort = wallTexLong.clone();
   wallTexShort.repeat.set(5, 1);
@@ -353,29 +358,23 @@ export function buildWarehouse(scene, renderer, addCollider) {
   makeWall(0.3, 7.6, 25, -20, 3.8, 0, wallMatShort);
   makeWall(0.3, 7.6, 25, 20, 3.8, 0, wallMatShort);
 
-  // Pilares metálicos perfil H, contraventamento em "X" nas laterais e treliças de teto
   const lampPanelMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf8fafc, emissiveIntensity: 2.2 });
   const lampHousingMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.7 });
 
   for (let x = -16; x <= 16; x += 8) {
     for (const z of [-12.15, 12.15]) {
       const col = new THREE.Mesh(new THREE.BoxGeometry(0.42, 7.6, 0.42), steelDark);
-      col.position.set(x, 3.8, z);
-      col.castShadow = true;
+      col.position.set(x, 3.8, z); col.castShadow = true;
       scene.add(col);
-      // Sapata de aço no pé do pilar
       const foot = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.62), steelDark);
       foot.position.set(x, 0.07, z);
       scene.add(foot);
     }
-
-    // Treliça superior (oculta no Modo 2D)
     const beam = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.45, 24.4), steelDark);
     beam.position.set(x, 7.25, 0);
     beam.userData.hideIn2D = true;
     scene.add(beam);
 
-    // Luminárias High-Bay LED industriais
     for (const z of [-8.5, -1.0, 6.5]) {
       const fixture = new THREE.Group();
       fixture.position.set(x, 6.9, z);
@@ -388,15 +387,12 @@ export function buildWarehouse(scene, renderer, addCollider) {
     }
   }
 
-  // Pilares e contraventamento em "X" nas paredes Oeste e Leste (como na imagem conceitual)
   for (const sideX of [-19.68, 19.68]) {
     for (const z of [-8, 0, 8]) {
       const p = new THREE.Mesh(new THREE.BoxGeometry(0.38, 7.6, 0.38), steelDark);
-      p.position.set(sideX, 3.8, z);
-      p.castShadow = true;
+      p.position.set(sideX, 3.8, z); p.castShadow = true;
       scene.add(p);
     }
-    // Contraventamento em X entre z = -8 e z = 0
     for (const angle of [0.68, -0.68]) {
       const brace = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 9.6), steelDark);
       brace.position.set(sideX > 0 ? sideX - 0.18 : sideX + 0.18, 3.7, -4.0);
@@ -405,36 +401,22 @@ export function buildWarehouse(scene, renderer, addCollider) {
     }
   }
 
-  // ============================================================
-  // DIVISÓRIAS INDUSTRIAIS COM GRADE METÁLICA VAZADA (z = -5.5)
-  // ============================================================
+  // Divisórias em grade metálica vazada
   const wireMeshMat = new THREE.MeshStandardMaterial({
-    map: createWireMeshTexture(),
-    transparent: true,
-    alphaTest: 0.25,
-    side: THREE.DoubleSide,
-    roughness: 0.45,
-    metalness: 0.7
+    map: createWireMeshTexture(), transparent: true, alphaTest: 0.25, side: THREE.DoubleSide, roughness: 0.45, metalness: 0.7
   });
-
   const buildFenceSegment = (x, z, w, d) => {
     const group = new THREE.Group();
     group.position.set(x, 0, z);
     const isHorizontal = w >= d;
     const len = isHorizontal ? w : d;
-
-    // Painel de grade metálica
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 2.75, d), wireMeshMat);
     mesh.position.y = 1.48;
     group.add(mesh);
-
-    // Travessas horizontais inferior e superior
     const railGeo = isHorizontal ? new THREE.BoxGeometry(len, 0.08, 0.1) : new THREE.BoxGeometry(0.1, 0.08, len);
     const botRail = new THREE.Mesh(railGeo, steelDark); botRail.position.y = 0.12;
     const topRail = new THREE.Mesh(railGeo, steelDark); topRail.position.y = 2.86;
     group.add(botRail, topRail);
-
-    // Postes amarelos de segurança nas pontas
     const postGeo = new THREE.BoxGeometry(0.12, 2.92, 0.12);
     for (const end of [-len / 2 + 0.06, len / 2 - 0.06]) {
       const post = new THREE.Mesh(postGeo, yellowPostMat);
@@ -442,7 +424,6 @@ export function buildWarehouse(scene, renderer, addCollider) {
       post.castShadow = true;
       group.add(post);
     }
-
     scene.add(group);
     addCollider('Divisoria', x, z, Math.max(w, 0.25), Math.max(d, 0.25));
   };
@@ -457,36 +438,119 @@ export function buildWarehouse(scene, renderer, addCollider) {
   buildFenceSegment(17.35, -5.5, 5.3, 0.14);
 
   // ============================================================
-  // ARMÁRIOS REALISTAS DO VESTIÁRIO (Trigger_Vestiario)
+  // VESTIÁRIO: ARMÁRIOS + ESTAÇÃO VISUAL DE EPIs NR-6 (3D)
   // ============================================================
   const lockerBodyMat = new THREE.MeshStandardMaterial({ color: 0x1e40af, roughness: 0.38, metalness: 0.58 });
   const lockerFrontMat = new THREE.MeshStandardMaterial({ map: createLockerFrontTexture(), roughness: 0.36, metalness: 0.52 });
   const lockerMats = [lockerFrontMat, lockerBodyMat, lockerBodyMat, lockerBodyMat, lockerBodyMat, lockerBodyMat];
 
-  for (let i = 0; i < 4; i++) {
-    const locker = new THREE.Mesh(new THREE.BoxGeometry(0.62, 2.05, 0.92), lockerMats);
-    locker.position.set(-19.35, 1.025, -11.2 + i * 0.98);
-    locker.castShadow = true;
-    locker.receiveShadow = true;
+  // 2 armários ao Norte e 2 ao Sul, deixando o centro (z = -9.2) para a Bancada Expositora de EPIs!
+  [-11.65, -10.75, -7.65, -6.75].forEach((lz) => {
+    const locker = new THREE.Mesh(new THREE.BoxGeometry(0.62, 2.05, 0.84), lockerMats);
+    locker.position.set(-19.35, 1.025, lz);
+    locker.castShadow = true; locker.receiveShadow = true;
     scene.add(locker);
+  });
+
+  // Bancada Expositora de EPIs (x = -19.15, z = -9.2) com EPIs 3D visíveis!
+  const epiStation = new THREE.Group();
+  epiStation.position.set(-19.15, 0, -9.2);
+
+  const counterMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.3 });
+  const topShelf = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.08, 1.85), counterMat);
+  topShelf.position.y = 0.92; topShelf.castShadow = true; topShelf.receiveShadow = true;
+  epiStation.add(topShelf);
+  const botShelf = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.06, 1.78), steelDark);
+  botShelf.position.y = 0.25;
+  epiStation.add(botShelf);
+  for (const [lx, lz] of [[-0.34, -0.85], [0.34, -0.85], [-0.34, 0.85], [0.34, 0.85]]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9, 0.06), steelDark);
+    leg.position.set(lx, 0.45, lz);
+    epiStation.add(leg);
   }
-  // Banco de vestiário em madeira + aço
-  const benchSeat = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.07, 2.8), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.75 }));
-  benchSeat.position.set(-17.4, 0.45, -9.7);
-  benchSeat.castShadow = true;
+
+  // Itens 3D de EPI sobre a bancada:
+  // 1) 2 Capacetes amarelos
+  const helmetMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.22, metalness: 0.1 });
+  [-0.58, -0.22].forEach((hz) => {
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), helmetMat);
+    dome.position.set(0.06, 0.96, hz); dome.castShadow = true;
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.165, 0.025, 16), helmetMat);
+    brim.position.set(0.10, 0.97, hz);
+    epiStation.add(dome, brim);
+  });
+
+  // 2) Colete refletivo verde-limão dobrado no centro
+  const vestMat = new THREE.MeshStandardMaterial({ color: 0xbef264, emissive: 0x3f6212, emissiveIntensity: 0.25, roughness: 0.4 });
+  const foldedVest = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.34), vestMat);
+  foldedVest.position.set(0.05, 1.0, 0.16); foldedVest.castShadow = true;
+  epiStation.add(foldedVest);
+  const vestStripe = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.085, 0.06), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.4 }));
+  vestStripe.position.set(0.05, 1.0, 0.16);
+  epiStation.add(vestStripe);
+
+  // 3) Protetor auricular vermelho (arco + 2 conchas)
+  const earRed = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.32 });
+  const earBand = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.016, 8, 16, Math.PI), steelDark);
+  earBand.position.set(0.08, 1.02, 0.54); earBand.rotation.x = Math.PI / 2;
+  const cup1 = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 12), earRed);
+  cup1.position.set(-0.02, 1.01, 0.54); cup1.rotation.z = Math.PI / 2;
+  const cup2 = cup1.clone(); cup2.position.set(0.18, 1.01, 0.54);
+  epiStation.add(earBand, cup1, cup2);
+
+  // 4) Bandeja com Óculos de proteção incolor
+  const glassesLens = new THREE.Mesh(
+    new THREE.BoxGeometry(0.05, 0.055, 0.16),
+    new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.72, roughness: 0.08, metalness: 0.2 })
+  );
+  glassesLens.position.set(0.24, 0.99, 0.74);
+  epiStation.add(glassesLens);
+
+  // 5) Par de Botas de Segurança NR-6 na prateleira inferior
+  const bootMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.45 });
+  const toeMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
+  [-0.22, 0.08].forEach((bz) => {
+    const bootShaft = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.20, 0.13), bootMat);
+    bootShaft.position.set(0.02, 0.38, bz); bootShaft.castShadow = true;
+    const bootFoot = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.11, 0.13), bootMat);
+    bootFoot.position.set(0.09, 0.33, bz);
+    const steelToe = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.132), toeMat);
+    steelToe.position.set(0.20, 0.31, bz);
+    epiStation.add(bootShaft, bootFoot, steelToe);
+  });
+
+  // Placa luminosa na parede acima da bancada: "CENTRAL DE EPIs — NR-6"
+  const signMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.06, 0.72, 1.92),
+    new THREE.MeshStandardMaterial({ map: createEpiSignTexture(), emissive: 0x0c4a6e, emissiveIntensity: 0.35, roughness: 0.3 })
+  );
+  signMesh.position.set(-0.55, 2.02, 0);
+  epiStation.add(signMesh);
+
+  // Marcador flutuante ciano/âmbar sobre a Central de EPIs (some após equipar)
+  const epiMarkerMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 1.8 });
+  const epiMarker = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), epiMarkerMat);
+  epiMarker.position.set(0.25, 2.45, 0);
+  epiStation.add(epiMarker);
+  if (animRegistry) animRegistry.epiMarker = epiMarker;
+
+  scene.add(epiStation);
+  addCollider('Armarios_Vestiario', -19.25, -9.2, 0.95, 5.8);
+
+  // Banco de madeira reposicionado na lateral direita do Vestiário (caminho 100% livre para os EPIs!)
+  const benchSeat = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.07, 2.8), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.75 }));
+  benchSeat.position.set(-8.85, 0.45, -9.2); benchSeat.castShadow = true;
   scene.add(benchSeat);
   for (const dz of [-1.1, 1.1]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.42, 0.08), steelDark);
-    leg.position.set(-17.4, 0.21, -9.7 + dz);
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.08), steelDark);
+    leg.position.set(-8.85, 0.21, -9.2 + dz);
     scene.add(leg);
   }
-  addCollider('Armarios_Vestiario', -19.35, -9.7, 0.75, 4.1);
-  addCollider('Banco_Vestiario', -17.4, -9.7, 0.5, 2.8);
+  addCollider('Banco_Vestiario', -8.85, -9.2, 0.55, 2.9);
 
-  // Totem IHM Painel de Turno (Trigger_QuadroTurno)
+  // Totem IHM Painel de Turno
   const kiosk = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.62, 0.42), steelDark);
-  kiosk.position.set(-9.5, 0.81, -5.12);
-  kiosk.castShadow = true;
+  kiosk.position.set(-9.5, 0.81, -5.12); kiosk.castShadow = true;
   scene.add(kiosk);
   const screenMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.9, roughness: 0.15 });
   const screen = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.46, 0.04), screenMat);
@@ -495,9 +559,6 @@ export function buildWarehouse(scene, renderer, addCollider) {
   addCollider('Totem_Turno', -9.5, -5.12, 0.92, 0.48);
 }
 
-// ============================================================
-// PORTÕES INDUSTRIAIS DESLIZANTES (COM GRADE + FAIXA ZEBRADA)
-// ============================================================
 export function buildGate(scene, cfg, addCollider, gatesMap) {
   const group = new THREE.Group();
   group.name = cfg.id;
@@ -510,7 +571,6 @@ export function buildGate(scene, cfg, addCollider, gatesMap) {
   });
 
   const panel = new THREE.Group();
-  // Moldura zebrada lateral + base
   const botBar = new THREE.Mesh(new THREE.BoxGeometry(cfg.largura, 0.42, 0.14), hazardMat);
   botBar.position.y = 0.25;
   const topBar = new THREE.Mesh(new THREE.BoxGeometry(cfg.largura, 0.22, 0.14), hazardMat);
@@ -525,7 +585,6 @@ export function buildGate(scene, cfg, addCollider, gatesMap) {
   panel.add(botBar, topBar, grid);
   group.add(panel);
 
-  // Pórtico superior + Sinaleiro luminoso
   const header = new THREE.Mesh(new THREE.BoxGeometry(cfg.largura + 0.2, 0.16, 0.22), frameMat);
   header.position.y = 2.75;
   group.add(header);
@@ -548,9 +607,6 @@ export function buildGate(scene, cfg, addCollider, gatesMap) {
   };
 }
 
-// ============================================================
-// LINHAS DE MONTAGEM REALISTAS (ROLETES + BANCADA + ANDON 3 CORES)
-// ============================================================
 export function buildConveyorLine(scene, cfg, addCollider, animRegistry) {
   const group = new THREE.Group();
   group.name = cfg.id;
@@ -563,13 +619,8 @@ export function buildConveyorLine(scene, cfg, addCollider, animRegistry) {
   const beltTex = createBeltTexture();
   const beltMat = new THREE.MeshStandardMaterial({ map: beltTex, roughness: 0.82, metalness: 0.08 });
 
-  // Torre Andon 3 Níveis (Verde / Amarelo / Vermelho)
   const makeTier = (hex, active) => new THREE.MeshStandardMaterial({
-    color: hex,
-    emissive: hex,
-    emissiveIntensity: active ? 2.2 : 0.08,
-    roughness: 0.22,
-    metalness: 0.1
+    color: hex, emissive: hex, emissiveIntensity: active ? 2.2 : 0.08, roughness: 0.22, metalness: 0.1
   });
   const andonGreen = makeTier(0x22c55e, true);
   const andonAmber = makeTier(0xf59e0b, false);
@@ -587,31 +638,25 @@ export function buildConveyorLine(scene, cfg, addCollider, animRegistry) {
       group.add(gltf.scene);
     });
   } else {
-    // Longarinas laterais em perfil estrutural de alumínio
     for (const sx of [-0.72, 0.72]) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.24, cfg.comprimento), alumMat);
-      rail.position.set(sx, 0.90, 0);
-      rail.castShadow = true; rail.receiveShadow = true;
+      rail.position.set(sx, 0.90, 0); rail.castShadow = true; rail.receiveShadow = true;
       group.add(rail);
-      // Guia lateral de proteção
       const guard = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.08, cfg.comprimento - 0.2), steelDark);
       guard.position.set(sx > 0 ? sx - 0.04 : sx + 0.04, 1.07, 0);
       group.add(guard);
     }
 
-    // Tapete de borracha + roletes metálicos nas pontas
     const belt = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.07, cfg.comprimento - 0.22), beltMat);
     belt.position.y = 0.98; belt.receiveShadow = true;
     group.add(belt);
 
     for (const ez of [-cfg.comprimento / 2 + 0.1, cfg.comprimento / 2 - 0.1]) {
       const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.34, 16), alumMat);
-      roller.rotation.z = Math.PI / 2;
-      roller.position.set(0, 0.94, ez);
+      roller.rotation.z = Math.PI / 2; roller.position.set(0, 0.94, ez);
       group.add(roller);
     }
 
-    // Pés estruturais com travessas inferiores e sapatas
     for (let z = -cfg.comprimento / 2 + 0.55; z <= cfg.comprimento / 2 - 0.4; z += 2.45) {
       for (const sx of [-0.68, 0.68]) {
         const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.88, 0.08), alumMat);
@@ -626,11 +671,9 @@ export function buildConveyorLine(scene, cfg, addCollider, animRegistry) {
       group.add(cross);
     }
 
-    // Bancada de montagem acoplada com gaveteiro azul + prateleira superior + monitor IHM
     const benchTop = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.07, 2.4), benchMat);
     benchTop.position.set(1.24, 0.92, 0.4); benchTop.castShadow = true; benchTop.receiveShadow = true;
     group.add(benchTop);
-
     const drawers = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.78, 0.65), drawerBlue);
     drawers.position.set(1.24, 0.44, 1.15); drawers.castShadow = true;
     group.add(drawers);
@@ -638,32 +681,20 @@ export function buildConveyorLine(scene, cfg, addCollider, animRegistry) {
     for (const dz of [-0.65, 1.45]) {
       for (const dx of [0.88, 1.6]) {
         const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.88, 0.06), alumMat);
-        leg.position.set(dx, 0.44, dz);
-        group.add(leg);
+        leg.position.set(dx, 0.44, dz); group.add(leg);
       }
-    }
-    // Pórtico superior da bancada + caixa KLT azul + monitor IHM
-    for (const dz of [-0.65, 1.45]) {
       const upright = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.15, 0.06), alumMat);
-      upright.position.set(1.6, 1.5, dz);
-      group.add(upright);
+      upright.position.set(1.6, 1.5, dz); group.add(upright);
     }
     const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.05, 2.15), alumMat);
-    shelf.position.set(1.44, 1.85, 0.4);
-    group.add(shelf);
-
+    shelf.position.set(1.44, 1.85, 0.4); group.add(shelf);
     const klt = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.42), drawerBlue);
-    klt.position.set(1.2, 1.04, -0.35); klt.castShadow = true;
-    group.add(klt);
-
+    klt.position.set(1.2, 1.04, -0.35); klt.castShadow = true; group.add(klt);
     const monitor = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 0.56), steelDark);
-    monitor.position.set(1.52, 1.42, 0.8);
-    group.add(monitor);
+    monitor.position.set(1.52, 1.42, 0.8); group.add(monitor);
 
-    // Torre Andon 3 estágios na cabeceira da linha
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.85, 12), alumMat);
-    pole.position.set(0.86, 1.82, -cfg.comprimento / 2 + 0.45);
-    group.add(pole);
+    pole.position.set(0.86, 1.82, -cfg.comprimento / 2 + 0.45); group.add(pole);
 
     const tGreen = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.16, 14), andonGreen);
     const tAmber = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.16, 14), andonAmber);
@@ -673,7 +704,6 @@ export function buildConveyorLine(scene, cfg, addCollider, animRegistry) {
     tRed.position.set(0.86, 3.11, -cfg.comprimento / 2 + 0.45);
     group.add(tGreen, tAmber, tRed);
 
-    // Conjuntos eletromecânicos detalhados na esteira (carcaça + motor + tampa)
     const housingMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.32, metalness: 0.82 });
     const copperMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.26, metalness: 0.88 });
     const parts = [];
@@ -682,8 +712,7 @@ export function buildConveyorLine(scene, cfg, addCollider, animRegistry) {
       const base = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.38), housingMat);
       base.castShadow = true;
       const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.24, 14), copperMat);
-      coil.rotation.z = Math.PI / 2;
-      coil.position.y = 0.14;
+      coil.rotation.z = Math.PI / 2; coil.position.y = 0.14;
       unit.add(base, coil);
       unit.position.set(0, 1.10, -cfg.comprimento / 2 + 1.0 + i * 2.0);
       group.add(unit);
@@ -692,10 +721,8 @@ export function buildConveyorLine(scene, cfg, addCollider, animRegistry) {
 
     animRegistry.lines[cfg.id] = {
       beltTex, parts,
-      minZ: -cfg.comprimento / 2 + 0.55,
-      maxZ: cfg.comprimento / 2 - 0.55,
-      setStatus,
-      status: 'normal'
+      minZ: -cfg.comprimento / 2 + 0.55, maxZ: cfg.comprimento / 2 - 0.55,
+      setStatus, status: 'normal'
     };
   }
 
@@ -703,22 +730,16 @@ export function buildConveyorLine(scene, cfg, addCollider, animRegistry) {
   addCollider(cfg.id, cfg.x + 0.32, cfg.z, cfg.largura + 0.35, cfg.comprimento);
 }
 
-// ============================================================
-// 8 OBSTÁCULOS REALISTAS 5S / NR-23 (PALETE, CAIXAS, HIDRANTE, ETC.)
-// ============================================================
 function createDetailedPallet() {
   const g = new THREE.Group();
   const wood = new THREE.MeshStandardMaterial({ color: 0x9a6b39, roughness: 0.88 });
-  // 3 travessas inferiores + 5 tábuas superiores (Euro-palete real)
   for (const dz of [-0.52, 0, 0.52]) {
     const runner = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.10, 0.11), wood);
-    runner.position.set(0, 0.05, dz); runner.castShadow = true;
-    g.add(runner);
+    runner.position.set(0, 0.05, dz); runner.castShadow = true; g.add(runner);
   }
   for (let i = -2; i <= 2; i++) {
     const slat = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.035, 1.22), wood);
-    slat.position.set(i * 0.23, 0.12, 0); slat.castShadow = true; slat.receiveShadow = true;
-    g.add(slat);
+    slat.position.set(i * 0.23, 0.12, 0); slat.castShadow = true; slat.receiveShadow = true; g.add(slat);
   }
   return g;
 }
@@ -737,132 +758,89 @@ export function buildObstacle(scene, cfg, addCollider) {
   const steelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.32, metalness: 0.80 });
   const blueMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.38, metalness: 0.45 });
 
-  // Marcador sutil flutuante
   const markerMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 1.6 });
   const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), markerMat);
   marker.position.set(0, 2.05, 0);
   group.add(marker);
 
   if (cfg.tipoVisual === 'hidrante') {
-    // Abrigo de Hidrante NR-23 detalhado + tubulação vertical vermelha
     const cab = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.06, 0.78), redMat);
-    cab.position.set(-0.92, 1.42, 0); cab.castShadow = true;
-    group.add(cab);
-    const glass = new THREE.Mesh(
-      new THREE.BoxGeometry(0.04, 0.66, 0.48),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.1, metalness: 0.4 })
-    );
-    glass.position.set(-0.75, 1.44, 0);
-    group.add(glass);
+    cab.position.set(-0.92, 1.42, 0); cab.castShadow = true; group.add(cab);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.66, 0.48), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.1, metalness: 0.4 }));
+    glass.position.set(-0.75, 1.44, 0); group.add(glass);
     const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 5.2, 12), redMat);
-    pipe.position.set(-0.96, 4.4, -0.22);
-    group.add(pipe);
+    pipe.position.set(-0.96, 4.4, -0.22); group.add(pipe);
 
-    // Problema: Euro-palete + 4 caixas de papelão com fita e etiquetas
     const pallet = createDetailedPallet();
-    pallet.position.set(0.18, 0, 0);
-    problemGroup.add(pallet);
+    pallet.position.set(0.18, 0, 0); problemGroup.add(pallet);
     [[0.18, 0.40, -0.28, 0.05], [0.16, 0.40, 0.30, -0.06], [0.22, 0.88, -0.18, 0.12], [-0.12, 0.78, 0.28, -0.1]].forEach(([x, y, z, ry]) => {
       const b = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.46, 0.50), cartonMat);
-      b.position.set(x, y, z); b.rotation.y = ry; b.castShadow = true; b.receiveShadow = true;
-      problemGroup.add(b);
+      b.position.set(x, y, z); b.rotation.y = ry; b.castShadow = true; b.receiveShadow = true; problemGroup.add(b);
     });
   } else if (cfg.tipoVisual === 'caixas_corredor') {
     const pallet = createDetailedPallet();
-    pallet.scale.set(0.95, 1, 0.85);
-    problemGroup.add(pallet);
+    pallet.scale.set(0.95, 1, 0.85); problemGroup.add(pallet);
     [[-0.28, 0.38, -0.18, 0.12], [0.28, 0.38, 0.14, -0.1], [0.02, 0.84, -0.04, 0.08]].forEach(([x, y, z, ry]) => {
       const b = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.46, 0.48), cartonMat);
-      b.position.set(x, y, z); b.rotation.y = ry; b.castShadow = true;
-      problemGroup.add(b);
+      b.position.set(x, y, z); b.rotation.y = ry; b.castShadow = true; problemGroup.add(b);
     });
   } else if (cfg.tipoVisual === 'oleo_piso') {
     const oilMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.05, metalness: 0.92 });
     const puddle = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.94, 0.015, 24), oilMat);
-    puddle.position.y = 0.015; puddle.scale.set(1.25, 1, 0.85);
-    problemGroup.add(puddle);
-
-    const coneMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.38 });
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.65, 14), coneMat);
-    cone.position.y = 0.325; cone.castShadow = true;
-    fixedGroup.add(cone);
+    puddle.position.y = 0.015; puddle.scale.set(1.25, 1, 0.85); problemGroup.add(puddle);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.65, 14), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.38 }));
+    cone.position.y = 0.325; cone.castShadow = true; fixedGroup.add(cone);
   } else if (cfg.tipoVisual === 'descarte_irregular') {
     const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.92, 18), steelMat);
-    drum.position.y = 0.46; drum.castShadow = true;
-    problemGroup.add(drum);
+    drum.position.y = 0.46; drum.castShadow = true; problemGroup.add(drum);
     const s1 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.26, 0.32), cartonMat);
-    s1.position.set(0.06, 1.0, 0); s1.rotation.z = 0.32;
-    problemGroup.add(s1);
+    s1.position.set(0.06, 1.0, 0); s1.rotation.z = 0.32; problemGroup.add(s1);
     const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.22, 0.26), redMat);
-    s2.position.set(-0.34, 0.12, 0.34);
-    problemGroup.add(s2);
-
+    s2.position.set(-0.34, 0.12, 0.34); problemGroup.add(s2);
     [[-0.46, 0x2563eb], [0, 0xdc2626], [0.46, 0xeab308]].forEach(([dx, col]) => {
       const bin = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.76, 0.38), new THREE.MeshStandardMaterial({ color: col, roughness: 0.38 }));
-      bin.position.set(dx, 0.38, 0); bin.castShadow = true;
-      fixedGroup.add(bin);
+      bin.position.set(dx, 0.38, 0); bin.castShadow = true; fixedGroup.add(bin);
     });
   } else if (cfg.tipoVisual === 'carrinho_travado') {
     const deck = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.1, 0.78), blueMat);
-    deck.position.y = 0.28; deck.rotation.z = 0.06; deck.castShadow = true;
-    problemGroup.add(deck);
+    deck.position.y = 0.28; deck.rotation.z = 0.06; deck.castShadow = true; problemGroup.add(deck);
     const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
     [[-0.5, -0.3], [-0.5, 0.3], [0.5, -0.3], [0.5, 0.3]].forEach(([wx, wz]) => {
       const w = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 12), wheelMat);
-      w.rotation.x = Math.PI / 2; w.position.set(wx, 0.1, wz);
-      problemGroup.add(w);
+      w.rotation.x = Math.PI / 2; w.position.set(wx, 0.1, wz); problemGroup.add(w);
     });
     const handle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.86, 0.74), steelMat);
-    handle.position.set(-0.63, 0.72, 0);
-    problemGroup.add(handle);
+    handle.position.set(-0.63, 0.72, 0); problemGroup.add(handle);
     const load = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.50, 0.56), cartonMat);
-    load.position.set(0.12, 0.58, 0); load.rotation.z = 0.06; load.castShadow = true;
-    problemGroup.add(load);
+    load.position.set(0.12, 0.58, 0); load.rotation.z = 0.06; load.castShadow = true; problemGroup.add(load);
   } else if (cfg.tipoVisual === 'ferramenta_solta') {
     const table = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 1.8), steelMat);
-    table.position.y = 0.88; table.castShadow = true;
-    group.add(table);
+    table.position.y = 0.88; table.castShadow = true; group.add(table);
     for (const [lx, lz] of [[-0.38, -0.8], [0.38, -0.8], [-0.38, 0.8], [0.38, 0.8]]) {
       const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.86, 0.06), steelMat);
       leg.position.set(lx, 0.43, lz); group.add(leg);
     }
     for (let i = 0; i < 6; i++) {
-      const tool = new THREE.Mesh(
-        new THREE.BoxGeometry(0.32, 0.035, 0.065),
-        new THREE.MeshStandardMaterial({ color: i % 2 ? 0xe2e8f0 : 0xdc2626, metalness: 0.85, roughness: 0.22 })
-      );
+      const tool = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.035, 0.065),
+        new THREE.MeshStandardMaterial({ color: i % 2 ? 0xe2e8f0 : 0xdc2626, metalness: 0.85, roughness: 0.22 }));
       tool.position.set((i % 3 - 1) * 0.22, 0.94, -0.55 + i * 0.22);
-      tool.rotation.y = i * 0.7;
-      problemGroup.add(tool);
+      tool.rotation.y = i * 0.7; problemGroup.add(tool);
     }
     const tray = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.08, 1.25), blueMat);
-    tray.position.y = 0.96;
-    fixedGroup.add(tray);
+    tray.position.y = 0.96; fixedGroup.add(tray);
   } else if (cfg.tipoVisual === 'fio_exposto') {
-    const wireMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 });
-    const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 4.6, 10), wireMat);
-    wire.rotation.z = Math.PI / 2; wire.position.set(0, 0.04, 0);
-    problemGroup.add(wire);
-
-    const ramp = new THREE.Mesh(
-      new THREE.BoxGeometry(4.6, 0.09, 0.36),
-      new THREE.MeshStandardMaterial({ map: sharedHazardTex, roughness: 0.55 })
-    );
-    ramp.position.set(0, 0.045, 0);
-    fixedGroup.add(ramp);
+    const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 4.6, 10), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 }));
+    wire.rotation.z = Math.PI / 2; wire.position.set(0, 0.04, 0); problemGroup.add(wire);
+    const ramp = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.09, 0.36), new THREE.MeshStandardMaterial({ map: sharedHazardTex, roughness: 0.55 }));
+    ramp.position.set(0, 0.045, 0); fixedGroup.add(ramp);
   } else if (cfg.tipoVisual === 'quadro_gestao') {
     const stand = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.15, 0.08), new THREE.MeshStandardMaterial({ map: createBoardTexture(false), roughness: 0.4 }));
-    stand.position.set(0, 1.55, 0);
-    problemGroup.add(stand);
-
+    stand.position.set(0, 1.55, 0); problemGroup.add(stand);
     const standOk = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.15, 0.08), new THREE.MeshStandardMaterial({ map: createBoardTexture(true), roughness: 0.35 }));
-    standOk.position.set(0, 1.55, 0);
-    fixedGroup.add(standOk);
-
+    standOk.position.set(0, 1.55, 0); fixedGroup.add(standOk);
     for (const dx of [-0.78, 0.78]) {
       const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.15, 0.07), steelMat);
-      leg.position.set(dx, 1.075, 0);
-      group.add(leg);
+      leg.position.set(dx, 1.075, 0); group.add(leg);
     }
   }
 
@@ -875,9 +853,6 @@ export function buildObstacle(scene, cfg, addCollider) {
   return { cfg, group, problemGroup, fixedGroup, marker, markerMat, collider };
 }
 
-// ============================================================
-// AVATAR OPERADOR PROPORCIONAL + CARREGADOR .GLB / MIXAMO PRONTO
-// ============================================================
 export function buildAvatar(scene, cfg) {
   const root = new THREE.Group();
   root.name = cfg.id;
@@ -897,71 +872,52 @@ export function buildAvatar(scene, cfg) {
 
   const procedural = new THREE.Group();
 
-  // Pernas articuladas com faixas refletivas e bota de segurança
   const makeLeg = (x) => {
     const pivot = new THREE.Group();
     pivot.position.set(x, 0.88, 0);
     const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.088, 0.56, 6, 12), pantsMat);
-    thigh.position.y = -0.38; thigh.castShadow = true;
-    pivot.add(thigh);
+    thigh.position.y = -0.38; thigh.castShadow = true; pivot.add(thigh);
     const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.082, 0.055, 12), reflMat);
-    stripe.position.y = -0.62;
-    pivot.add(stripe);
+    stripe.position.y = -0.62; pivot.add(stripe);
     const boot = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.13, 0.27), bootMat);
-    boot.position.set(0, -0.81, 0.045); boot.castShadow = true;
-    pivot.add(boot);
+    boot.position.set(0, -0.81, 0.045); boot.castShadow = true; pivot.add(boot);
     return pivot;
   };
   const leftLeg = makeLeg(-0.125);
   const rightLeg = makeLeg(0.125);
   procedural.add(leftLeg, rightLeg);
 
-  // Quadril + Tronco anatômico
   const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.39, 0.18, 0.22), pantsMat);
-  pelvis.position.y = 0.89; pelvis.castShadow = true;
-  procedural.add(pelvis);
+  pelvis.position.y = 0.89; pelvis.castShadow = true; procedural.add(pelvis);
 
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.20, 0.30, 6, 14), uniformMat);
-  torso.scale.set(1.12, 1.0, 0.68);
-  torso.position.y = 1.22; torso.castShadow = true;
-  procedural.add(torso);
+  torso.scale.set(1.12, 1.0, 0.68); torso.position.y = 1.22; torso.castShadow = true; procedural.add(torso);
 
-  // Pescoço, cabeça e cabelo
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.068, 0.12, 12), skinMat);
-  neck.position.y = 1.54;
-  procedural.add(neck);
+  neck.position.y = 1.54; procedural.add(neck);
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 18, 16), skinMat);
-  head.scale.set(0.92, 1.05, 0.96);
-  head.position.y = 1.66; head.castShadow = true;
-  procedural.add(head);
+  head.scale.set(0.92, 1.05, 0.96); head.position.y = 1.66; head.castShadow = true; procedural.add(head);
 
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.138, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
-  hair.position.set(0, 1.68, -0.015);
-  procedural.add(hair);
+  hair.position.set(0, 1.68, -0.015); procedural.add(hair);
 
-  // Braços articulados com ombros e mãos
   const makeArm = (x) => {
     const pivot = new THREE.Group();
     pivot.position.set(x, 1.41, 0);
     const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.44, 6, 12), uniformMat);
-    arm.position.y = -0.26; arm.castShadow = true;
-    pivot.add(arm);
+    arm.position.y = -0.26; arm.castShadow = true; pivot.add(arm);
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), skinMat);
-    hand.position.y = -0.56;
-    pivot.add(hand);
+    hand.position.y = -0.56; pivot.add(hand);
     return pivot;
   };
   const leftArm = makeArm(-0.275);
   const rightArm = makeArm(0.275);
   procedural.add(leftArm, rightArm);
 
-  // Kit EPIs NR-6 (Colete Refletivo H + Capacete + Protetor Auricular)
   const epiGroup = new THREE.Group();
   const vest = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.46, 0.275), vestMat);
-  vest.position.y = 1.20; vest.castShadow = true;
-  epiGroup.add(vest);
-  // Faixas refletivas horizontais e verticais do colete
+  vest.position.y = 1.20; vest.castShadow = true; epiGroup.add(vest);
   for (const ry of [1.06, 1.19]) {
     const hBand = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.045, 0.285), reflMat);
     hBand.position.y = ry; epiGroup.add(hBand);
@@ -970,20 +926,14 @@ export function buildAvatar(scene, cfg) {
     const vBand = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.44, 0.285), reflMat);
     vBand.position.set(rx, 1.22, 0); epiGroup.add(vBand);
   }
-  // Capacete de segurança com aba frontal
   const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.155, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), helmetMat);
-  helmet.position.y = 1.70; helmet.castShadow = true;
-  epiGroup.add(helmet);
+  helmet.position.y = 1.70; helmet.castShadow = true; epiGroup.add(helmet);
   const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.175, 0.028, 18), helmetMat);
-  brim.position.set(0, 1.69, 0.035);
-  epiGroup.add(brim);
-  // Protetor auricular
+  brim.position.set(0, 1.69, 0.035); epiGroup.add(brim);
   const earMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 });
   for (const ex of [-0.14, 0.14]) {
     const muff = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.036, 12), earMat);
-    muff.rotation.z = Math.PI / 2;
-    muff.position.set(ex, 1.65, 0);
-    epiGroup.add(muff);
+    muff.rotation.z = Math.PI / 2; muff.position.set(ex, 1.65, 0); epiGroup.add(muff);
   }
   epiGroup.visible = false;
   procedural.add(epiGroup);
@@ -994,11 +944,7 @@ export function buildAvatar(scene, cfg) {
 
   const avatarApi = {
     root, visual, leftLeg, rightLeg, leftArm, rightArm, epiGroup,
-    walkCycle: 0,
-    usingGLB: false,
-    mixer: null,
-    actions: {},
-    currentAction: null,
+    walkCycle: 0, usingGLB: false, mixer: null, actions: {}, currentAction: null,
     setMoving(isMoving) {
       if (!this.usingGLB || !this.mixer) return;
       const target = isMoving ? (this.actions.walk || this.actions.idle) : (this.actions.idle || this.actions.walk);
@@ -1010,12 +956,10 @@ export function buildAvatar(scene, cfg) {
     }
   };
 
-  // Suporte automático a Avatar Humano Realista .GLB (Mixamo / Sketchfab) via cenario.json
   if (cfg.glbUrl) {
     gltfLoader.load(cfg.glbUrl, (gltf) => {
       const model = gltf.scene;
       model.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
-      // Auto-normaliza altura para 1,75m
       const box = new THREE.Box3().setFromObject(model);
       const size = box.getSize(new THREE.Vector3());
       if (size.y > 0.01) {
@@ -1026,7 +970,6 @@ export function buildAvatar(scene, cfg) {
       procedural.visible = false;
       visual.add(model);
       avatarApi.usingGLB = true;
-
       if (gltf.animations && gltf.animations.length > 0) {
         const mixer = new THREE.AnimationMixer(model);
         avatarApi.mixer = mixer;
