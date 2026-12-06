@@ -1044,29 +1044,29 @@ export function buildAvatar(scene, cfg) {
   procedural.add(leftArm, rightArm);
 
   const epiGroup = new THREE.Group();
-  const vest = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.46, 0.275), vestMat);
-  vest.position.y = 1.20; vest.castShadow = true; epiGroup.add(vest);
-  for (const ry of [1.06, 1.19]) {
-    const hBand = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.045, 0.285), reflMat);
+  const vest = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.44, 0.275), vestMat);
+  vest.position.y = 1.18; vest.castShadow = true; epiGroup.add(vest);
+  for (const ry of [1.05, 1.18]) {
+    const hBand = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.042, 0.285), reflMat);
     hBand.position.y = ry; epiGroup.add(hBand);
   }
   for (const rx of [-0.12, 0.12]) {
-    const vBand = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.44, 0.285), reflMat);
-    vBand.position.set(rx, 1.22, 0); epiGroup.add(vBand);
+    const vBand = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.42, 0.285), reflMat);
+    vBand.position.set(rx, 1.19, 0); epiGroup.add(vBand);
   }
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.155, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), helmetMat);
-  helmet.position.y = 1.70; helmet.castShadow = true; epiGroup.add(helmet);
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.175, 0.028, 18), helmetMat);
-  brim.position.set(0, 1.69, 0.035); epiGroup.add(brim);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.15, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), helmetMat);
+  helmet.position.y = 1.65; helmet.castShadow = true; epiGroup.add(helmet);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.026, 18), helmetMat);
+  brim.position.set(0, 1.64, 0.035); epiGroup.add(brim);
   const earMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 });
-  for (const ex of [-0.14, 0.14]) {
-    const muff = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.036, 12), earMat);
-    muff.rotation.z = Math.PI / 2; muff.position.set(ex, 1.65, 0); epiGroup.add(muff);
+  for (const ex of [-0.145, 0.145]) {
+    const muff = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.036, 12), earMat);
+    muff.rotation.z = Math.PI / 2; muff.position.set(ex, 1.57, 0); epiGroup.add(muff);
   }
   epiGroup.visible = false;
-  procedural.add(epiGroup);
 
   visual.add(procedural);
+  visual.add(epiGroup);
   root.add(visual);
   scene.add(root);
 
@@ -1099,29 +1099,29 @@ export function buildAvatar(scene, cfg) {
       visual.add(model);
       avatarApi.usingGLB = true;
       const validClips = (gltf.animations || []).filter((c) => c.tracks && c.tracks.length > 0 && c.duration > 0);
-        if (validClips.length > 0) {
-          const mixer = new THREE.AnimationMixer(model);
-          avatarApi.mixer = mixer;
-          validClips.forEach((clip) => {
-            const name = clip.name.toLowerCase();
-            if (name.includes('walk') || name.includes('run')) avatarApi.actions.walk = mixer.clipAction(clip);
-            if (name.includes('idle') || name.includes('stand')) avatarApi.actions.idle = mixer.clipAction(clip);
-          });
-          if (!avatarApi.actions.walk) avatarApi.actions.walk = mixer.clipAction(validClips[validClips.length - 1]);
-          if (!avatarApi.actions.idle) {
-            if (validClips.length > 1) {
-              avatarApi.actions.idle = mixer.clipAction(validClips[0]);
-            } else {
-              const idleClip = validClips[0].clone();
-              idleClip.name = 'Idle_Pose';
-              const idleAct = mixer.clipAction(idleClip);
-              idleAct.timeScale = 0;
-              avatarApi.actions.idle = idleAct;
-            }
+      if (validClips.length > 0) {
+        const mixer = new THREE.AnimationMixer(model);
+        avatarApi.mixer = mixer;
+        validClips.forEach((clip) => {
+          const name = clip.name.toLowerCase();
+          if (name.includes('walk') || name.includes('run')) avatarApi.actions.walk = mixer.clipAction(clip);
+          if (name.includes('idle') || name.includes('stand')) avatarApi.actions.idle = mixer.clipAction(clip);
+        });
+        if (!avatarApi.actions.walk) avatarApi.actions.walk = mixer.clipAction(validClips[validClips.length - 1]);
+        if (!avatarApi.actions.idle) {
+          if (validClips.length > 1) {
+            avatarApi.actions.idle = mixer.clipAction(validClips[0]);
+          } else {
+            const idleClip = validClips[0].clone();
+            idleClip.name = 'Idle_Pose';
+            const idleAct = mixer.clipAction(idleClip);
+            idleAct.timeScale = 0;
+            avatarApi.actions.idle = idleAct;
           }
-          avatarApi.currentAction = avatarApi.actions.idle;
-          avatarApi.currentAction.play();
         }
+        avatarApi.currentAction = avatarApi.actions.idle;
+        avatarApi.currentAction.play();
+      }
     });
   }
 
