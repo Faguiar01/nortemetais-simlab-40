@@ -1098,19 +1098,30 @@ export function buildAvatar(scene, cfg) {
       procedural.visible = false;
       visual.add(model);
       avatarApi.usingGLB = true;
-      if (gltf.animations && gltf.animations.length > 0) {
-        const mixer = new THREE.AnimationMixer(model);
-        avatarApi.mixer = mixer;
-        gltf.animations.forEach((clip) => {
-          const name = clip.name.toLowerCase();
-          if (name.includes('walk') || name.includes('run')) avatarApi.actions.walk = mixer.clipAction(clip);
-          if (name.includes('idle') || name.includes('stand')) avatarApi.actions.idle = mixer.clipAction(clip);
-        });
-        if (!avatarApi.actions.idle) avatarApi.actions.idle = mixer.clipAction(gltf.animations[0]);
-        if (!avatarApi.actions.walk) avatarApi.actions.walk = mixer.clipAction(gltf.animations[gltf.animations.length - 1]);
-        avatarApi.currentAction = avatarApi.actions.idle;
-        avatarApi.currentAction.play();
-      }
+      const validClips = (gltf.animations || []).filter((c) => c.tracks && c.tracks.length > 0 && c.duration > 0);
+        if (validClips.length > 0) {
+          const mixer = new THREE.AnimationMixer(model);
+          avatarApi.mixer = mixer;
+          validClips.forEach((clip) => {
+            const name = clip.name.toLowerCase();
+            if (name.includes('walk') || name.includes('run')) avatarApi.actions.walk = mixer.clipAction(clip);
+            if (name.includes('idle') || name.includes('stand')) avatarApi.actions.idle = mixer.clipAction(clip);
+          });
+          if (!avatarApi.actions.walk) avatarApi.actions.walk = mixer.clipAction(validClips[validClips.length - 1]);
+          if (!avatarApi.actions.idle) {
+            if (validClips.length > 1) {
+              avatarApi.actions.idle = mixer.clipAction(validClips[0]);
+            } else {
+              const idleClip = validClips[0].clone();
+              idleClip.name = 'Idle_Pose';
+              const idleAct = mixer.clipAction(idleClip);
+              idleAct.timeScale = 0;
+              avatarApi.actions.idle = idleAct;
+            }
+          }
+          avatarApi.currentAction = avatarApi.actions.idle;
+          avatarApi.currentAction.play();
+        }
     });
   }
 
