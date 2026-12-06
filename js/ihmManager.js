@@ -32,7 +32,6 @@ export function createIHMManager(ctx) {
 
   closeBtn.addEventListener('click', close);
 
-  // 0. TELA DE RETOMADA PARA PCS COMPARTILHADOS DE LABORATÓRIO
   function openResumeChoiceModal() {
     const s = ctx.session;
     const insp = Object.values(s.obstaculosInspecionados || {}).filter(Boolean).length;
@@ -50,10 +49,7 @@ export function createIHMManager(ctx) {
       </div>
     `, false);
 
-    document.getElementById('btn-resume-saved').onclick = () => {
-      allowClose = true;
-      close();
-    };
+    document.getElementById('btn-resume-saved').onclick = () => { allowClose = true; close(); };
     document.getElementById('btn-new-squad').onclick = () => {
       clearLocalStorage();
       ctx.resetSessionInMemory(createInitialSession());
@@ -61,7 +57,6 @@ export function createIHMManager(ctx) {
     };
   }
 
-  // 1. TELA DE ACESSO (SQUAD / LGPD / CÓDIGO-CHAVE / IMPORTAR .SIMLAB)
   function openLoginModal() {
     const s = ctx.session;
     open('Acesso ao Simulador — NorteMetais SimLab 4.0 (LGPD)', `
@@ -134,12 +129,11 @@ export function createIHMManager(ctx) {
     };
   }
 
-  // 2. BRIEFING DO SUPERVISOR (SEÇÃO 9.1)
   function openBriefingModal() {
     open('BRIEFING DO SUPERVISOR DE TURNO — NORTEMETAIS (TURNO 1 → 2)', `
       <div class="briefing-box">
         <p>"Bem-vindos à <b>NorteMetais Componentes Industriais</b>. Na última semana, nossas três linhas de montagem (<b>A, B e C</b>) sofreram quedas severas de produtividade na troca de turno.</p>
-        <p style="margin-top:10px;">Antes de entrar no galpão, caminhem até a <b>Central de EPIs (NR-6)</b> à esquerda no Vestiário, apertem <b>E</b> e equipem os EPIs obrigatórios. Em seguida, inspecionem corredores, hidrantes e linhas de produção, identifiquem obstruções e falhas de 5S e registrem os motivos de parada da planta.</p>
+        <p style="margin-top:10px;">Antes de entrar no galpão, caminhem até o <b>círculo luminoso [E]</b> da <b>Central de EPIs (NR-6)</b> no Vestiário e equipem os EPIs obrigatórios. Em seguida, inspecionem corredores, hidrantes e linhas de produção, identifiquem obstruções e falhas de 5S e registrem os motivos de parada da planta.</p>
         <p style="margin-top:10px;color:#fbbf24;"><b>Meta da equipe:</b> reduzir o tempo total de paradas em pelo menos <b>30%</b>."</p>
       </div>
       <div class="ihm-actions">
@@ -149,7 +143,6 @@ export function createIHMManager(ctx) {
     document.getElementById('btn-start-mission').onclick = () => close();
   }
 
-  // 3. IHM VESTIÁRIO NR-6
   function openVestiarioIHM() {
     const s = ctx.session;
     open('IHM Vestiário — Seleção de EPIs Obrigatórios (NR-6)', `
@@ -198,7 +191,6 @@ export function createIHMManager(ctx) {
     };
   }
 
-  // 4. IHM 8 PONTOS 5S & NR-23
   function openObstacleIHM(obsObj) {
     const cfg = obsObj.cfg;
     const s = ctx.session;
@@ -250,7 +242,6 @@ export function createIHMManager(ctx) {
     }
   }
 
-  // 5. PAINEL DE TURNO / CSV / .SIMLAB / PNG
   function openTurnoPanel() {
     const s = ctx.session;
     const resumo = computeDowntimeSummary(s, ctx.cenario);
@@ -317,7 +308,6 @@ export function createIHMManager(ctx) {
     document.getElementById('btn-save-simlab').onclick = () => exportSimlabFile(ctx.session, 'B1');
   }
 
-  // 6. PAINEL DOCENTE (CTRL + SHIFT + P)
   function openTeacherPanel() {
     open('Painel Docente — Autenticação (Ctrl+Shift+P)', `
       <p>Informe a senha docente para acessar evidências C1–C6, integridade de checksum, velocidade de teste e modo reposição:</p>

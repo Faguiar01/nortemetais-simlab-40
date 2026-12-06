@@ -5,7 +5,7 @@ import {
   evaluateCriteria, triggerDownload
 } from './dataEngine.js';
 import {
-  buildWarehouse, buildGate, buildConveyorLine, buildObstacle, buildAvatar
+  buildWarehouse, buildGate, buildConveyorLine, buildObstacle, buildAvatar, createInteractPad
 } from './sceneBuilder.js';
 import { createIHMManager } from './ihmManager.js';
 
@@ -16,6 +16,8 @@ const state = {
   telemetryTimer: 0,
   colliders: [],
   interactables: [],
+  floorPads: [],
+  triggerPads: {},
   gates: {},
   obstaclesMap: {},
   animRegistry: { lines: {}, epiMarker: null },
@@ -94,7 +96,7 @@ function collidesAt(x, z, radius = 0.42) {
         session.violacoesEPI++;
         evaluateCriteria(session, cenario);
         saveToLocalStorage(session);
-        showToast('BLOQUEIO NR-6: Vá até a Central de EPIs (NR-6) no Vestiário e aperte E antes de entrar na fábrica! (Registrado em C1)', 'danger');
+        showToast('BLOQUEIO NR-6: Pise no círculo [E] da Central de EPIs no Vestiário antes de entrar na fábrica! (Registrado em C1)', 'danger');
       }
       return true;
     }
@@ -234,6 +236,11 @@ function syncWorldFromSession() {
   if (avatarObj) avatarObj.epiGroup.visible = !!session.epiEquipado;
   if (state.animRegistry.epiMarker) state.animRegistry.epiMarker.visible = !session.epiEquipado;
 
+  // Atualiza cor do marcador de piso [E] do Vestiário (Ciano = pendente, Verde = conforme)
+  if (state.triggerPads['Trigger_Vestiario']) {
+    state.triggerPads['Trigger_Vestiario'].setState(session.epiEquipado ? 'green' : 'cyan');
+  }
+
   const g1 = state.gates['Portao_Bloco1_EPI'];
   if (g1) {
     const open = !!session.epiEquipado;
@@ -252,6 +259,13 @@ function syncWorldFromSession() {
     o.marker.visible = !fixed;
     o.markerMat.color.setHex(insp ? 0x38bdf8 : 0xf59e0b);
     o.markerMat.emissive.setHex(insp ? 0x38bdf8 : 0xf59e0b);
+
+    // Atualiza cor do marcador de piso [E] de cada um dos 8 pontos 5S/NR-23
+    if (o.floorPad) {
+      if (fixed) o.floorPad.setState('green');
+      else if (insp) o.floorPad.setState('cyan');
+      else o.floorPad.setState('amber');
+    }
   });
 
   state.spaghettiPoints = session.rodadaAtual === 'Antes'
@@ -261,7 +275,7 @@ function syncWorldFromSession() {
   syncUI();
 }
 
-// Controles — Câmera inicial enquadrando Central de EPIs (à esquerda) e Portão B1 (à frente)
+// Controles
 const keys = {};
 let camYaw = 2.48;
 let camPitch = 0.25;
@@ -371,26 +385,36 @@ async function init() {
   cenario.obstaculos.forEach((o) => {
     const built = buildObstacle(scene, o, addCollider);
     state.obstaclesMap[o.id] = built;
+    if (built.floorPad) state.floorPads.push(built.floorPad);
     state.interactables.push({
       id: o.id, label: `Inspecionar ${o.id} (${o.norma})`,
-      x: o.x, z: o.z, raio: 2.35,
+      x: built.interactX, z: built.interactZ, raio: 1.65,
+      pad: built.floorPad,
       onInteract: () => ihm.openObstacleIHM(built)
     });
   });
 
   avatarObj = buildAvatar(scene, cenario.avatar);
 
+  // Cria marcadores [E] no piso para os Triggers (Central de EPIs + Totem de Turno)
   cenario.triggers.forEach((tr) => {
+    const padX = tr.acao === 'vestiario_nr6' ? -17.95 : tr.x;
+    const padZ = tr.acao === 'vestiario_nr6' ? -9.2 : tr.z + 0.45;
+    const pad = createInteractPad(scene, padX, padZ, 'cyan');
+    state.floorPads.push(pad);
+    state.triggerPads[tr.id] = pad;
+
     state.interactables.push({
       id: tr.id,
       label: tr.acao === 'vestiario_nr6' ? 'Equipar EPIs — Central NR-6' : tr.label,
-      x: tr.x, z: tr.z, raio: tr.raio,
+      x: padX, z: padZ, raio: 1.75,
+      pad,
       onInteract: () => tr.acao === 'vestiario_nr6' ? ihm.openVestiarioIHM() : ihm.openTurnoPanel()
     });
   });
 
   syncWorldFromSession();
-  updateCamera3D(); // Posiciona a câmera corretamente já no 1º frame (mesmo com modal aberto!)
+  updateCamera3D();
 
   if (savedLocal && session.autenticado) {
     ihm.openResumeChoiceModal();
@@ -407,6 +431,7 @@ let fpsAccum = 0;
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
+  const elapsed = clock.elapsedTime;
 
   if (epiWarnCooldown > 0) epiWarnCooldown -= dt;
   if (state.activeEventBannerTimer > 0) {
@@ -437,6 +462,9 @@ function animate() {
   Object.values(state.obstaclesMap).forEach((o) => {
     if (o.marker.visible) o.marker.rotation.y += dt * 2.2;
   });
+
+  // Atualiza animação pulsante dos marcadores [E] no piso
+  state.floorPads.forEach((pad) => pad.update(elapsed));
 
   Object.values(state.gates).forEach((g) => {
     const targetX = g.isOpen ? g.openX : g.closedX;
@@ -516,9 +544,11 @@ function animate() {
       }
     }
 
+    // Detecção Tecla E + destaque visual no marcador de piso ativo
     activeInteractable = null;
     let bestDist = Infinity;
     for (const item of state.interactables) {
+      if (item.pad) item.pad.isFocused = false;
       const dist = Math.hypot(avatarObj.root.position.x - item.x, avatarObj.root.position.z - item.z);
       if (dist <= item.raio && dist < bestDist) {
         bestDist = dist;
@@ -526,6 +556,7 @@ function animate() {
       }
     }
     if (activeInteractable) {
+      if (activeInteractable.pad) activeInteractable.pad.isFocused = true;
       interactLabel.textContent = activeInteractable.label;
       interactPrompt.classList.remove('hidden');
     } else {

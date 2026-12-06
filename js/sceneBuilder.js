@@ -74,7 +74,7 @@ function createFactoryFloorTexture(renderer) {
   drawZone(-7.8, -12.3, 13.6, 6.6, 'rgba(99, 102, 241, 0.07)', '#818cf8', 'RECEBIMENTO & METROLOGIA (B2)', 1.35);
   drawZone(6.2, -12.3, 13.6, 6.6, 'rgba(34, 197, 94, 0.07)', '#4ade80', 'ALMOXARIFADO & SUPERMERCADO (B4)', 1.35);
 
-  // Tapete demarcado em frente à Central de EPIs NR-6 (parede Oeste do Vestiário)
+  // Tapete demarcado em frente à Central de EPIs NR-6
   ctx.fillStyle = 'rgba(14, 165, 233, 0.24)';
   ctx.fillRect(wx(-19.7), wz(-10.35), 2.5 * pxX, 2.3 * pxZ);
   ctx.strokeStyle = '#38bdf8';
@@ -100,6 +100,135 @@ function createFactoryFloorTexture(renderer) {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   return tex;
+}
+
+// ============================================================
+// MARCADOR DE PISO INTERATIVO [E] (ESTILO SIMULADOR INDUSTRIAL)
+// ============================================================
+const padTextureCache = {};
+
+function getInteractPadTexture(stateKey) {
+  if (padTextureCache[stateKey]) return padTextureCache[stateKey];
+
+  const palette = {
+    amber: { bg: 'rgba(245, 158, 11, 0.24)', ring: '#f59e0b', badgeBg: '#f59e0b', badgeFg: '#0f172a', sub: 'APERTE E' },
+    cyan:  { bg: 'rgba(56, 189, 248, 0.24)', ring: '#38bdf8', badgeBg: '#38bdf8', badgeFg: '#0f172a', sub: 'APERTE E' },
+    green: { bg: 'rgba(34, 197, 94, 0.18)',  ring: '#22c55e', badgeBg: '#22c55e', badgeFg: '#052e16', sub: 'OK ✓' }
+  }[stateKey] || { bg: 'rgba(245, 158, 11, 0.24)', ring: '#f59e0b', badgeBg: '#f59e0b', badgeFg: '#0f172a', sub: 'APERTE E' };
+
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 256, 256);
+
+  // Disco translúcido de base
+  ctx.beginPath();
+  ctx.arc(128, 128, 112, 0, Math.PI * 2);
+  ctx.fillStyle = palette.bg;
+  ctx.fill();
+
+  // Anel externo tracejado industrial
+  ctx.beginPath();
+  ctx.setLineDash([18, 10]);
+  ctx.arc(128, 128, 112, 0, Math.PI * 2);
+  ctx.strokeStyle = palette.ring;
+  ctx.lineWidth = 10;
+  ctx.stroke();
+
+  // Anel interno sólido
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.arc(128, 128, 84, 0, Math.PI * 2);
+  ctx.strokeStyle = palette.ring;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // Tecla [E] central de alto contraste
+  const rx = 86, ry = 66, rw = 84, rh = 84, r = 14;
+  ctx.fillStyle = palette.badgeBg;
+  ctx.beginPath();
+  ctx.moveTo(rx + r, ry);
+  ctx.arcTo(rx + rw, ry, rx + rw, ry + rh, r);
+  ctx.arcTo(rx + rw, ry + rh, rx, ry + rh, r);
+  ctx.arcTo(rx, ry + rh, rx, ry, r);
+  ctx.arcTo(rx, ry, rx + rw, ry, r);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = palette.badgeFg;
+  ctx.font = '900 58px Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(stateKey === 'green' ? '✓' : 'E', 128, 110);
+
+  // Legenda inferior no piso
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 24px Segoe UI, sans-serif';
+  ctx.fillText(palette.sub, 128, 178);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  padTextureCache[stateKey] = tex;
+  return tex;
+}
+
+export function createInteractPad(scene, x, z, initialColor = 'amber') {
+  const group = new THREE.Group();
+  group.position.set(x, 0.032, z);
+
+  // Decal principal com [E] no piso
+  const padMat = new THREE.MeshBasicMaterial({
+    map: getInteractPadTexture(initialColor),
+    transparent: true,
+    depthWrite: false
+  });
+  const padMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.22, 1.22), padMat);
+  padMesh.rotation.x = -Math.PI / 2;
+  group.add(padMesh);
+
+  // Anel externo pulsante (expande suavemente para chamar atenção no chão de fábrica)
+  const colorHexMap = { amber: 0xf59e0b, cyan: 0x38bdf8, green: 0x22c55e };
+  const pulseMat = new THREE.MeshBasicMaterial({
+    color: colorHexMap[initialColor] || 0xf59e0b,
+    transparent: true,
+    opacity: 0.7,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const pulseRing = new THREE.Mesh(new THREE.RingGeometry(0.56, 0.65, 32), pulseMat);
+  pulseRing.rotation.x = -Math.PI / 2;
+  pulseRing.position.y = 0.004;
+  group.add(pulseRing);
+
+  scene.add(group);
+
+  let currentColor = initialColor;
+  return {
+    group,
+    padMesh,
+    pulseRing,
+    pulseMat,
+    isFocused: false,
+    setState(colorKey) {
+      if (currentColor === colorKey) return;
+      currentColor = colorKey;
+      padMat.map = getInteractPadTexture(colorKey);
+      padMat.needsUpdate = true;
+      pulseMat.color.setHex(colorHexMap[colorKey] || 0xf59e0b);
+    },
+    setVisible(flag) {
+      group.visible = flag;
+    },
+    update(elapsedTime) {
+      if (!group.visible) return;
+      const speed = this.isFocused ? 4.2 : 2.1;
+      const wave = (Math.sin(elapsedTime * speed) + 1) * 0.5;
+      const scale = this.isFocused ? 1.05 + wave * 0.25 : 0.98 + wave * 0.18;
+      pulseRing.scale.set(scale, scale, 1);
+      pulseMat.opacity = this.isFocused ? 0.5 + wave * 0.45 : 0.25 + wave * 0.45;
+      padMesh.scale.setScalar(this.isFocused ? 1.12 : 1.0);
+    }
+  };
 }
 
 function createCorrugatedWallTexture() {
@@ -194,7 +323,7 @@ function createEpiSignTexture() {
   ctx.fillText('CALÇADO · ÓCULOS · PROTETOR AURICULAR', 256, 114);
   ctx.fillStyle = '#38bdf8';
   ctx.font = 'bold 22px Segoe UI, sans-serif';
-  ctx.fillText('APROXIME-SE E APERTE [ E ]', 256, 158);
+  ctx.fillText('PISE NO CÍRCULO [ E ] PARA EQUIPAR', 256, 158);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -302,9 +431,6 @@ function createBoardTexture(updated = false) {
 const sharedCardboardTex = createCardboardTexture();
 const sharedHazardTex = createHazardTexture();
 
-// ============================================================
-// GALPÃO + CENTRAL VISUAL DE EPIs NR-6 NO VESTIÁRIO
-// ============================================================
 export function buildWarehouse(scene, renderer, addCollider, animRegistry) {
   const hemi = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.9);
   scene.add(hemi);
@@ -401,7 +527,6 @@ export function buildWarehouse(scene, renderer, addCollider, animRegistry) {
     }
   }
 
-  // Divisórias em grade metálica vazada
   const wireMeshMat = new THREE.MeshStandardMaterial({
     map: createWireMeshTexture(), transparent: true, alphaTest: 0.25, side: THREE.DoubleSide, roughness: 0.45, metalness: 0.7
   });
@@ -437,14 +562,11 @@ export function buildWarehouse(scene, renderer, addCollider, animRegistry) {
   buildFenceSegment(8.65, -5.5, 5.3, 0.14);
   buildFenceSegment(17.35, -5.5, 5.3, 0.14);
 
-  // ============================================================
-  // VESTIÁRIO: ARMÁRIOS + ESTAÇÃO VISUAL DE EPIs NR-6 (3D)
-  // ============================================================
+  // VESTIÁRIO: ARMÁRIOS + ESTAÇÃO VISUAL DE EPIs NR-6
   const lockerBodyMat = new THREE.MeshStandardMaterial({ color: 0x1e40af, roughness: 0.38, metalness: 0.58 });
   const lockerFrontMat = new THREE.MeshStandardMaterial({ map: createLockerFrontTexture(), roughness: 0.36, metalness: 0.52 });
   const lockerMats = [lockerFrontMat, lockerBodyMat, lockerBodyMat, lockerBodyMat, lockerBodyMat, lockerBodyMat];
 
-  // 2 armários ao Norte e 2 ao Sul, deixando o centro (z = -9.2) para a Bancada Expositora de EPIs!
   [-11.65, -10.75, -7.65, -6.75].forEach((lz) => {
     const locker = new THREE.Mesh(new THREE.BoxGeometry(0.62, 2.05, 0.84), lockerMats);
     locker.position.set(-19.35, 1.025, lz);
@@ -452,7 +574,6 @@ export function buildWarehouse(scene, renderer, addCollider, animRegistry) {
     scene.add(locker);
   });
 
-  // Bancada Expositora de EPIs (x = -19.15, z = -9.2) com EPIs 3D visíveis!
   const epiStation = new THREE.Group();
   epiStation.position.set(-19.15, 0, -9.2);
 
@@ -469,8 +590,6 @@ export function buildWarehouse(scene, renderer, addCollider, animRegistry) {
     epiStation.add(leg);
   }
 
-  // Itens 3D de EPI sobre a bancada:
-  // 1) 2 Capacetes amarelos
   const helmetMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.22, metalness: 0.1 });
   [-0.58, -0.22].forEach((hz) => {
     const dome = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), helmetMat);
@@ -480,7 +599,6 @@ export function buildWarehouse(scene, renderer, addCollider, animRegistry) {
     epiStation.add(dome, brim);
   });
 
-  // 2) Colete refletivo verde-limão dobrado no centro
   const vestMat = new THREE.MeshStandardMaterial({ color: 0xbef264, emissive: 0x3f6212, emissiveIntensity: 0.25, roughness: 0.4 });
   const foldedVest = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.34), vestMat);
   foldedVest.position.set(0.05, 1.0, 0.16); foldedVest.castShadow = true;
@@ -489,7 +607,6 @@ export function buildWarehouse(scene, renderer, addCollider, animRegistry) {
   vestStripe.position.set(0.05, 1.0, 0.16);
   epiStation.add(vestStripe);
 
-  // 3) Protetor auricular vermelho (arco + 2 conchas)
   const earRed = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.32 });
   const earBand = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.016, 8, 16, Math.PI), steelDark);
   earBand.position.set(0.08, 1.02, 0.54); earBand.rotation.x = Math.PI / 2;
@@ -498,7 +615,6 @@ export function buildWarehouse(scene, renderer, addCollider, animRegistry) {
   const cup2 = cup1.clone(); cup2.position.set(0.18, 1.01, 0.54);
   epiStation.add(earBand, cup1, cup2);
 
-  // 4) Bandeja com Óculos de proteção incolor
   const glassesLens = new THREE.Mesh(
     new THREE.BoxGeometry(0.05, 0.055, 0.16),
     new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.72, roughness: 0.08, metalness: 0.2 })
@@ -506,7 +622,6 @@ export function buildWarehouse(scene, renderer, addCollider, animRegistry) {
   glassesLens.position.set(0.24, 0.99, 0.74);
   epiStation.add(glassesLens);
 
-  // 5) Par de Botas de Segurança NR-6 na prateleira inferior
   const bootMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.45 });
   const toeMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
   [-0.22, 0.08].forEach((bz) => {
@@ -519,7 +634,6 @@ export function buildWarehouse(scene, renderer, addCollider, animRegistry) {
     epiStation.add(bootShaft, bootFoot, steelToe);
   });
 
-  // Placa luminosa na parede acima da bancada: "CENTRAL DE EPIs — NR-6"
   const signMesh = new THREE.Mesh(
     new THREE.BoxGeometry(0.06, 0.72, 1.92),
     new THREE.MeshStandardMaterial({ map: createEpiSignTexture(), emissive: 0x0c4a6e, emissiveIntensity: 0.35, roughness: 0.3 })
@@ -527,7 +641,6 @@ export function buildWarehouse(scene, renderer, addCollider, animRegistry) {
   signMesh.position.set(-0.55, 2.02, 0);
   epiStation.add(signMesh);
 
-  // Marcador flutuante ciano/âmbar sobre a Central de EPIs (some após equipar)
   const epiMarkerMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 1.8 });
   const epiMarker = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), epiMarkerMat);
   epiMarker.position.set(0.25, 2.45, 0);
@@ -537,7 +650,6 @@ export function buildWarehouse(scene, renderer, addCollider, animRegistry) {
   scene.add(epiStation);
   addCollider('Armarios_Vestiario', -19.25, -9.2, 0.95, 5.8);
 
-  // Banco de madeira reposicionado na lateral direita do Vestiário (caminho 100% livre para os EPIs!)
   const benchSeat = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.07, 2.8), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.75 }));
   benchSeat.position.set(-8.85, 0.45, -9.2); benchSeat.castShadow = true;
   scene.add(benchSeat);
@@ -548,7 +660,6 @@ export function buildWarehouse(scene, renderer, addCollider, animRegistry) {
   }
   addCollider('Banco_Vestiario', -8.85, -9.2, 0.55, 2.9);
 
-  // Totem IHM Painel de Turno
   const kiosk = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.62, 0.42), steelDark);
   kiosk.position.set(-9.5, 0.81, -5.12); kiosk.castShadow = true;
   scene.add(kiosk);
@@ -763,6 +874,20 @@ export function buildObstacle(scene, cfg, addCollider) {
   marker.position.set(0, 2.05, 0);
   group.add(marker);
 
+  // Posição caminhável ideal no piso para o marcador [E] de cada obstáculo
+  const padOffsets = {
+    hidrante: [1.55, 0],
+    caixas_corredor: [0, 1.35],
+    oleo_piso: [0, 1.35],
+    descarte_irregular: [0, 1.35],
+    carrinho_travado: [-1.45, 0],
+    ferramenta_solta: [-1.25, 0],
+    fio_exposto: [0, -1.25],
+    quadro_gestao: [0, 1.15]
+  };
+  const [ox, oz] = padOffsets[cfg.tipoVisual] || [0, 1.25];
+  const floorPad = createInteractPad(scene, cfg.x + ox, cfg.z + oz, 'amber');
+
   if (cfg.tipoVisual === 'hidrante') {
     const cab = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.06, 0.78), redMat);
     cab.position.set(-0.92, 1.42, 0); cab.castShadow = true; group.add(cab);
@@ -850,7 +975,10 @@ export function buildObstacle(scene, cfg, addCollider) {
   const hasSolidBlock = !['oleo_piso', 'fio_exposto', 'quadro_gestao'].includes(cfg.tipoVisual);
   const collider = addCollider(cfg.id, cfg.x, cfg.z, cfg.colLargura, cfg.colProfundidade, hasSolidBlock);
 
-  return { cfg, group, problemGroup, fixedGroup, marker, markerMat, collider };
+  return {
+    cfg, group, problemGroup, fixedGroup, marker, markerMat, collider,
+    floorPad, interactX: cfg.x + ox, interactZ: cfg.z + oz
+  };
 }
 
 export function buildAvatar(scene, cfg) {
