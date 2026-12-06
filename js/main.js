@@ -50,17 +50,17 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.06;
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x16202e);
-scene.fog = new THREE.Fog(0x16202e, 36, 72);
+scene.background = new THREE.Color(0x1b2636);
+scene.fog = new THREE.Fog(0x1b2636, 38, 76);
 
 const pmremGenerator = new THREE.PMREMGenerator(renderer);
 scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
 
-const camera3D = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 130);
+const camera3D = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 130);
 camera3D.name = 'Avatar_Camera';
 
 function createOrthoCamera() {
@@ -88,7 +88,6 @@ function collidesAt(x, z, radius = 0.42) {
   for (const c of state.colliders) {
     if (!c.active) continue;
     if (x + radius > c.minX && x - radius < c.maxX && z + radius > c.minZ && z - radius < c.maxZ) {
-      // Registro de tentativa de violação NR-6 no Portao_Bloco1_EPI (Seção 5.1)
       if (c.id === 'Portao_Bloco1_EPI' && !session.epiEquipado && epiWarnCooldown <= 0) {
         epiWarnCooldown = 3.0;
         session.violacoesEPI++;
@@ -109,22 +108,47 @@ function showToast(msg, type = 'warn') {
   state.activeEventBannerTimer = 4.5;
 }
 
-// Diagrama Espaguete 3D/2D
-const spaghettiGeo = new THREE.BufferGeometry();
-const spaghettiMat = new THREE.LineBasicMaterial({ color: 0x22d3ee, linewidth: 2 });
-const spaghettiLine = new THREE.Line(spaghettiGeo, spaghettiMat);
-scene.add(spaghettiLine);
+// Diagrama Espaguete 3D/2D (fita luminosa ciano bem visível no piso)
+let spaghettiMesh = null;
+const spaghettiMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
 
 function updateSpaghettiGeometry() {
   const pts = state.spaghettiPoints;
-  const arr = new Float32Array(pts.length * 3);
-  pts.forEach((p, i) => {
-    arr[i * 3] = p.x;
-    arr[i * 3 + 1] = 0.1;
-    arr[i * 3 + 2] = p.z;
-  });
-  spaghettiGeo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-  spaghettiGeo.computeBoundingSphere();
+  if (spaghettiMesh) {
+    scene.remove(spaghettiMesh);
+    spaghettiMesh.geometry.dispose();
+    spaghettiMesh = null;
+  }
+  if (pts.length < 2) return;
+
+  const halfW = 0.065;
+  const vertices = [];
+  const indices = [];
+
+  for (let i = 0; i < pts.length; i++) {
+    const curr = pts[i];
+    const prev = pts[Math.max(0, i - 1)];
+    const next = pts[Math.min(pts.length - 1, i + 1)];
+    let tx = next.x - prev.x;
+    let tz = next.z - prev.z;
+    const len = Math.hypot(tx, tz) || 1;
+    const nx = -tz / len;
+    const nz = tx / len;
+
+    vertices.push(curr.x + nx * halfW, 0.045, curr.z + nz * halfW);
+    vertices.push(curr.x - nx * halfW, 0.045, curr.z - nz * halfW);
+
+    if (i < pts.length - 1) {
+      const base = i * 2;
+      indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geo.setIndex(indices);
+  spaghettiMesh = new THREE.Mesh(geo, spaghettiMat);
+  scene.add(spaghettiMesh);
 }
 
 function exportSpaghettiPNG() {
@@ -138,12 +162,11 @@ function exportSpaghettiPNG() {
   const ctx2d = out.getContext('2d');
   ctx2d.drawImage(renderer.domElement, 0, 0);
 
-  // Carimbo técnico no topo do PNG
   ctx2d.fillStyle = 'rgba(15, 23, 42, 0.88)';
-  ctx2d.fillRect(16, 16, 620, 74);
+  ctx2d.fillRect(16, 16, 640, 74);
   ctx2d.strokeStyle = '#22d3ee';
   ctx2d.lineWidth = 2;
-  ctx2d.strokeRect(16, 16, 620, 74);
+  ctx2d.strokeRect(16, 16, 640, 74);
   ctx2d.fillStyle = '#f8fafc';
   ctx2d.font = 'bold 20px Segoe UI, sans-serif';
   ctx2d.fillText(`DIAGRAMA ESPAGUETE — NorteMetais SimLab 4.0`, 30, 46);
@@ -159,7 +182,6 @@ function exportSpaghettiPNG() {
   if (!prev2D) set2DMode(false);
 }
 
-// Contexto compartilhado com IHM
 const appContext = {
   state,
   get cenario() { return cenario; },
@@ -233,8 +255,8 @@ function syncWorldFromSession() {
 // Controles
 const keys = {};
 let camYaw = Math.PI;
-let camPitch = 0.40;
-let camDist = 4.6;
+let camPitch = 0.24; // Câmera estilo 3ª pessoa realista (mais baixa e imersiva)
+let camDist = 3.9;
 let isDragging = false;
 let prevMouse = { x: 0, y: 0 };
 
@@ -251,7 +273,6 @@ btnToggle2D.addEventListener('click', () => set2DMode(!state.mode2D));
 btnTurno.addEventListener('click', () => ihm.openTurnoPanel());
 
 window.addEventListener('keydown', (e) => {
-  // Atalho Painel Docente: Ctrl + Shift + P (Seção 5.2)
   if (e.ctrlKey && e.shiftKey && e.code === 'KeyP') {
     e.preventDefault();
     ihm.openTeacherPanel();
@@ -273,12 +294,12 @@ window.addEventListener('mouseup', () => { isDragging = false; });
 window.addEventListener('mousemove', (e) => {
   if (!isDragging || state.uiOpen || state.mode2D) return;
   camYaw -= (e.clientX - prevMouse.x) * 0.0065;
-  camPitch = THREE.MathUtils.clamp(camPitch + (e.clientY - prevMouse.y) * 0.005, 0.14, 1.15);
+  camPitch = THREE.MathUtils.clamp(camPitch + (e.clientY - prevMouse.y) * 0.005, 0.08, 1.05);
   prevMouse = { x: e.clientX, y: e.clientY };
 });
 renderer.domElement.addEventListener('wheel', (e) => {
   if (state.uiOpen || state.mode2D) return;
-  camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.004, 2.5, 9.5);
+  camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.004, 2.2, 9.0);
 });
 window.addEventListener('resize', () => {
   camera3D.aspect = window.innerWidth / window.innerHeight;
@@ -287,7 +308,7 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// Simulação determinística de eventos de parada durante o turno cronometrado
+// Simulação determinística de paradas durante o turno
 const firedEvents = new Set();
 function updateShiftSimulation(dt) {
   if (session.rodadaStatus !== 'em_andamento') return;
@@ -297,16 +318,14 @@ function updateShiftSimulation(dt) {
     const key = `${session.rodadaAtual}_${ev.id}`;
     if (!firedEvents.has(key) && session.tempoDecorridoSeg >= ev.tempoDisparo) {
       firedEvents.add(key);
-      // Na rodada Depois, se todas as ações da categoria já reduziram fortemente, exibe aviso atenuado
       const lineObj = state.animRegistry.lines[ev.linha];
       if (lineObj) {
-        lineObj.status = ev.categoria === 'Setup_Lento' ? 'alerta' : 'parada';
-        lineObj.andonMat.color.setHex(ev.categoria === 'Setup_Lento' ? 0xf59e0b : 0xef4444);
-        lineObj.andonMat.emissive.setHex(ev.categoria === 'Setup_Lento' ? 0xf59e0b : 0xef4444);
+        const st = ev.categoria === 'Setup_Lento' ? 'alerta' : 'parada';
+        lineObj.status = st;
+        lineObj.setStatus(st);
         setTimeout(() => {
           lineObj.status = 'normal';
-          lineObj.andonMat.color.setHex(0x22c55e);
-          lineObj.andonMat.emissive.setHex(0x22c55e);
+          lineObj.setStatus('normal');
         }, 5500);
       }
       showToast(`[${ev.linha}] ${ev.categoria}: ${ev.descricao}`, ev.categoria === 'Setup_Lento' ? 'warn' : 'danger');
@@ -322,21 +341,9 @@ function updateShiftSimulation(dt) {
   syncUI();
 }
 
-// Bootstrap
 async function init() {
-  try {
-    const resp = await fetch('cenario.json');
-    if (!resp.ok) throw new Error('Falha ao ler cenario.json');
-    cenario = await resp.json();
-  } catch (err) {
-    document.body.innerHTML = `
-      <div style="max-width:600px;margin:80px auto;padding:28px;background:#1e293b;border:2px solid #f59e0b;border-radius:10px;color:#f8fafc;font-family:Segoe UI,sans-serif;">
-        <h2 style="color:#fbbf24;">Execute via Servidor Local ou GitHub Pages</h2>
-        <p style="margin-top:12px;line-height:1.6;">Navegadores bloqueiam o carregamento de módulos 3D e <code>cenario.json</code> ao abrir o arquivo diretamente (<code>file://</code>).</p>
-        <p style="margin-top:12px;">No terminal do VS Code dentro desta pasta, execute:<br/><code>python -m http.server 8000</code><br/>e acesse <b>http://localhost:8000</b>.</p>
-      </div>`;
-    return;
-  }
+  const resp = await fetch('cenario.json');
+  cenario = await resp.json();
 
   buildWarehouse(scene, renderer, addCollider);
   cenario.portoes.forEach((g) => buildGate(scene, g, addCollider, state.gates));
@@ -347,9 +354,7 @@ async function init() {
     state.interactables.push({
       id: o.id,
       label: `Inspecionar ${o.id} (${o.norma})`,
-      x: o.x,
-      z: o.z,
-      raio: 2.35,
+      x: o.x, z: o.z, raio: 2.35,
       onInteract: () => ihm.openObstacleIHM(built)
     });
   });
@@ -358,21 +363,13 @@ async function init() {
 
   cenario.triggers.forEach((tr) => {
     state.interactables.push({
-      id: tr.id,
-      label: tr.label,
-      x: tr.x,
-      z: tr.z,
-      raio: tr.raio,
+      id: tr.id, label: tr.label, x: tr.x, z: tr.z, raio: tr.raio,
       onInteract: () => tr.acao === 'vestiario_nr6' ? ihm.openVestiarioIHM() : ihm.openTurnoPanel()
     });
   });
 
   syncWorldFromSession();
-
-  if (!session.autenticado) {
-    ihm.openLoginModal();
-  }
-
+  if (!session.autenticado) ihm.openLoginModal();
   animate();
 }
 
@@ -390,48 +387,46 @@ function animate() {
     if (state.activeEventBannerTimer <= 0) eventToast.classList.add('hidden');
   }
 
-  // FPS
-  fpsFrames++;
-  fpsAccum += dt;
+  fpsFrames++; fpsAccum += dt;
   if (fpsAccum >= 0.5) {
     hudFps.textContent = `${Math.round(fpsFrames / fpsAccum)} FPS`;
     fpsFrames = 0; fpsAccum = 0;
   }
 
-  // Animação das 3 esteiras
   Object.values(state.animRegistry.lines).forEach((l) => {
     if (l.status === 'parada') return;
     const speed = l.status === 'alerta' ? 0.15 : 0.65;
     l.beltTex.offset.y -= dt * speed * 0.7;
-    l.parts.forEach((box) => {
-      box.position.z += dt * speed;
-      if (box.position.z > l.maxZ) box.position.z = l.minZ;
+    l.parts.forEach((unit) => {
+      unit.position.z += dt * speed;
+      if (unit.position.z > l.maxZ) unit.position.z = l.minZ;
     });
   });
 
-  // Marcadores 5S girando suavemente
   Object.values(state.obstaclesMap).forEach((o) => {
     if (o.marker.visible) o.marker.rotation.y += dt * 2.2;
   });
 
-  // Portões deslizantes
   Object.values(state.gates).forEach((g) => {
     const targetX = g.isOpen ? g.openX : g.closedX;
     g.panel.position.x = THREE.MathUtils.lerp(g.panel.position.x, targetX, Math.min(1, dt * 6));
   });
 
-  // Relógio de turno
   if (session.autenticado) updateShiftSimulation(dt);
 
-  // Movimento Avatar
   if (avatarObj && !state.uiOpen) {
+    if (avatarObj.mixer) avatarObj.mixer.update(dt);
+
     let moveZ = 0, moveX = 0;
     if (keys['KeyW'] || keys['ArrowUp']) moveZ += 1;
     if (keys['KeyS'] || keys['ArrowDown']) moveZ -= 1;
     if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
     if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
 
-    if (moveX !== 0 || moveZ !== 0) {
+    const isMoving = (moveX !== 0 || moveZ !== 0);
+    avatarObj.setMoving(isMoving);
+
+    if (isMoving) {
       let dx, dz;
       if (state.mode2D) {
         dx = moveX; dz = -moveZ;
@@ -454,20 +449,22 @@ function animate() {
       while (diff < -Math.PI) diff += Math.PI * 2;
       avatarObj.visual.rotation.y += diff * Math.min(1, dt * 12);
 
-      avatarObj.walkCycle += dt * 9.5;
-      const swing = Math.sin(avatarObj.walkCycle) * 0.55;
-      avatarObj.leftLeg.rotation.x = swing;
-      avatarObj.rightLeg.rotation.x = -swing;
-      avatarObj.leftArm.rotation.x = -swing * 0.7;
-      avatarObj.rightArm.rotation.x = swing * 0.7;
-    } else {
+      if (!avatarObj.usingGLB) {
+        avatarObj.walkCycle += dt * 9.5;
+        const swing = Math.sin(avatarObj.walkCycle) * 0.52;
+        avatarObj.leftLeg.rotation.x = swing;
+        avatarObj.rightLeg.rotation.x = -swing;
+        avatarObj.leftArm.rotation.x = -swing * 0.65;
+        avatarObj.rightArm.rotation.x = swing * 0.65;
+      }
+    } else if (!avatarObj.usingGLB) {
       avatarObj.leftLeg.rotation.x = THREE.MathUtils.lerp(avatarObj.leftLeg.rotation.x, 0, dt * 10);
       avatarObj.rightLeg.rotation.x = THREE.MathUtils.lerp(avatarObj.rightLeg.rotation.x, 0, dt * 10);
       avatarObj.leftArm.rotation.x = THREE.MathUtils.lerp(avatarObj.leftArm.rotation.x, 0, dt * 10);
       avatarObj.rightArm.rotation.x = THREE.MathUtils.lerp(avatarObj.rightArm.rotation.x, 0, dt * 10);
     }
 
-    // Telemetria 0,5s (3D e 2D - Seção 5.1)
+    // Telemetria 0,5s
     state.telemetryTimer += dt;
     if (state.telemetryTimer >= 0.5) {
       state.telemetryTimer = 0;
@@ -489,7 +486,7 @@ function animate() {
       }
     }
 
-    // Detecção de gatilhos próximos (Tecla E)
+    // Detecção Tecla E
     activeInteractable = null;
     let bestDist = Infinity;
     for (const item of state.interactables) {
@@ -506,12 +503,12 @@ function animate() {
       interactPrompt.classList.add('hidden');
     }
 
-    // Câmera 3ª pessoa
+    // Câmera 3ª pessoa sobre o ombro
     const p = avatarObj.root.position;
     const horiz = camDist * Math.cos(camPitch);
     const vert = camDist * Math.sin(camPitch);
-    camera3D.position.set(p.x + horiz * Math.sin(camYaw), p.y + 1.48 + vert, p.z + horiz * Math.cos(camYaw));
-    camera3D.lookAt(p.x, p.y + 1.35, p.z);
+    camera3D.position.set(p.x + horiz * Math.sin(camYaw), p.y + 1.52 + vert, p.z + horiz * Math.cos(camYaw));
+    camera3D.lookAt(p.x, p.y + 1.38, p.z);
   }
 
   renderer.render(scene, state.mode2D ? camera2D : camera3D);
